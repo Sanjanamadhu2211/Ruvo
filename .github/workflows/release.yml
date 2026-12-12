@@ -1,0 +1,210 @@
+name: Release
+
+on:
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Setup Bun
+        if: ${{ hashFiles('tests/**') != '' }}
+        uses: oven-sh/setup-bun@v2
+      - name: Run tests
+        if: ${{ hashFiles('tests/**') != '' }}
+        run: bun test tests
+
+  dev:
+    name: Dev Build
+    needs: checks
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Assemble Debug APK
+        working-directory: android
+        run: |
+          bash ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a,x86_64
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvo-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  release:
+    name: Release Build
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Compute version
+        id: version
+        run: |
+          set -euo pipefail
+          BASE_VERSION=$(grep -E "versionName\s+" android/app/build.gradle | sed -E 's/.*versionName\s+"([^"]+)".*/\1/')
+          BASE_CODE=$(grep -E "versionCode\s+" android/app/build.gradle | sed -E 's/.*versionCode\s+([0-9]+).*/\1/')
+          PKG_VERSION=$(jq -r .version package.json)
+          if [[ "$BASE_VERSION" != "$PKG_VERSION" ]]; then
+            echo "versionName in build.gradle ($BASE_VERSION) != package.json ($PKG_VERSION)" >&2
+            exit 1
+          fi
+          if git tag -l "v$BASE_VERSION" --points-at HEAD | grep -q .; then
+            TAG_VERSION="$BASE_VERSION"
+            TAG_CODE=$(git tag -l "v$BASE_VERSION" --format='%(contents)' | grep -oE 'versionCode: [0-9]+' | sed 's/versionCode: //' | head -1 || true)
+            if [[ -z "$TAG_CODE" ]]; then
+              TAG_CODE="$BASE_CODE"
+            fi
+            echo "version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
+            echo "version_code=$TAG_CODE" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          MAJOR_MINOR="${BASE_VERSION%.*}"
+          TAGS=$(git tag -l "v${MAJOR_MINOR}.*" --sort=-v:refname 2>/dev/null || true)
+          if [[ -z "$TAGS" ]]; then
+            TAGS=$(git tag -l "v*" --sort=-v:refname 2>/dev/null || true)
+          fi
+          if [[ -z "$TAGS" ]]; then
+            TAG_VERSION="0.1.0"
+            TAG_CODE=1
+            echo "version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
+            echo "version_code=$TAG_CODE" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          LATEST_TAG=$(echo "$TAGS" | head -1)
+          LATEST_VERSION=${LATEST_TAG#v}
+          LATEST_CODE=$(git tag -l "$LATEST_TAG" --format='%(contents)' | grep -oE 'versionCode: [0-9]+' | sed 's/versionCode: //' | head -1 || true)
+          if [[ -z "$LATEST_CODE" ]]; then
+            LATEST_CODE=0
+          fi
+          if [[ "$LATEST_VERSION" == "$MAJOR_MINOR."* ]]; then
+            PATCH=$(echo "$LATEST_VERSION" | cut -d. -f3)
+            NEXT_PATCH=$((PATCH + 1))
+            TAG_VERSION="${MAJOR_MINOR}.${NEXT_PATCH}"
+            TAG_CODE=$((LATEST_CODE + 1))
+          else
+            TAG_VERSION="$BASE_VERSION"
+            if [[ "$BASE_CODE" -le "$LATEST_CODE" ]]; then
+              TAG_CODE=$((LATEST_CODE + 1))
+            else
+              TAG_CODE="$BASE_CODE"
+            fi
+          fi
+          echo "version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$TAG_CODE" >> "$GITHUB_OUTPUT"
+      - name: Apply version
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          CODE="${{ steps.version.outputs.version_code }}"
+          sed -i "s/versionName \".*\"/versionName \"$VERSION\"/" android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode $CODE/" android/app/build.gradle
+          sed -i "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" package.json
+      - name: Decode keystore
+        id: keystore
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/ruvo-release.keystore"
+          echo "${{ secrets.RUVO_RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$KEYSTORE_PATH"
+          echo "store_file=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+      - name: Assemble Release APK
+        working-directory: android
+        env:
+          RUVO_RELEASE_STORE_FILE: ${{ steps.keystore.outputs.store_file }}
+          RUVO_RELEASE_STORE_PASSWORD: ${{ secrets.RUVO_RELEASE_STORE_PASSWORD }}
+          RUVO_RELEASE_KEY_ALIAS: ${{ secrets.RUVO_RELEASE_KEY_ALIAS }}
+          RUVO_RELEASE_KEY_PASSWORD: ${{ secrets.RUVO_RELEASE_KEY_PASSWORD }}
+        run: |
+          bash ./gradlew :app:assembleRelease
+      - name: Verify APK
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -type d | sort -V | tail -1)
+          "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK"
+          "$BUILD_TOOLS/apksigner" verify "$APK"
+      - name: Create and push tag
+        id: tag
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          CODE="${{ steps.version.outputs.version_code }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "Tag v$VERSION already exists"
+          else
+            git tag -a "v$VERSION" -m $'Release v'"$VERSION"$'\n'"versionCode: $CODE"
+            git push origin "v$VERSION"
+          fi
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          RENAMED="$RUNNER_TEMP/ruvo-$VERSION.apk"
+          cp "$APK" "$RENAMED"
+          NOTES_FILE="release-notes/v$VERSION.md"
+          if [[ -f "$NOTES_FILE" ]]; then
+            gh release create "v$VERSION" "$RENAMED" --title "v$VERSION" --notes-file "$NOTES_FILE"
+          else
+            gh release create "v$VERSION" "$RENAMED" --title "v$VERSION" --generate-notes
+          fi
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvo-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+      - name: Cleanup keystore
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/ruvo-release.keystore" || true
