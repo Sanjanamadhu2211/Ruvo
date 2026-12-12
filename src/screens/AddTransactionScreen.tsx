@@ -1,0 +1,67 @@
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { ScrollView, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import TransactionForm from '../components/TransactionForm';
+import { TopBar } from '../components/ui/Primitives';
+import type { RootStackParamList } from '../navigation/types';
+import { useTransactions } from '../state/TransactionsContext';
+import { responsivePageContentStyle } from '../theme/layout';
+import { useThemedStyles } from '../theme/ThemeContext';
+import { type ThemeColors, spacing } from '../theme/theme';
+
+type Navigation = NativeStackNavigationProp<
+  RootStackParamList,
+  'AddTransaction'
+>;
+
+export default function AddTransactionScreen() {
+  const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const { addTransaction, addCategory, activeCategories } = useTransactions();
+  const navigation = useNavigation<Navigation>();
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        responsivePageContentStyle,
+        {
+          maxWidth: 520,
+          paddingHorizontal: spacing.lg,
+          paddingTop: insets.top + spacing.sm,
+          paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.lg,
+        },
+      ]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      showsVerticalScrollIndicator={false}
+    >
+      <TopBar
+        title="New transaction"
+        onBack={() => navigation.goBack()}
+        backLabel="Close new transaction"
+      />
+      <TransactionForm
+        categories={activeCategories}
+        onCreateCategory={addCategory}
+        onEditCategories={(type) =>
+          navigation.navigate('CategoryManagement', { initialType: type })
+        }
+        onSubmit={async (input) => {
+          await addTransaction(input);
+          navigation.navigate('MainTabs', { screen: 'History' });
+        }}
+      />
+    </ScrollView>
+  );
+}
+
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+  });
