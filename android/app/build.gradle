@@ -1,0 +1,173 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
+
+/**
+ * This is the configuration block to customize your React Native Android app.
+ * By default you don't need to apply any configuration, just uncomment the lines you need.
+ */
+react {
+    entryFile = file("../../index.ts")
+    autolinkLibrariesWithApp()
+}
+
+/**
+ * Set this to true in release builds to optimize the app using [R8](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization).
+ */
+def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBuilds') ?: false).toBoolean()
+
+/**
+ * The preferred build flavor of JavaScriptCore (JSC)
+ *
+ * For example, to use the international variant, you can use:
+ * `def jscFlavor = 'org.webkit:android-jsc-intl:+'`
+ *
+ * The international variant includes ICU i18n library and necessary data
+ * allowing to use e.g. `Date.toLocaleString` and `String.localeCompare` that
+ * give correct results when using with locales other than en-US. Note that
+ * this variant is about 6MiB larger per architecture than default.
+ */
+def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
+
+/**
+ * Release signing.
+ *
+ * Release builds are signed with a dedicated, long-lived keystore that is NOT
+ * stored in this repository. Each value can be supplied either as a Gradle
+ * property (-P<NAME>=<value> or a private ~/.gradle/gradle.properties) or as an
+ * environment variable of the same name; the Gradle property wins when both
+ * are set. Debug builds never read these values.
+ *
+ * Never add these credentials (or a keystore) to android/gradle.properties or
+ * to any file that is committed. See ANDROID_RELEASE.md.
+ */
+def releaseSigningKeys = [
+        'RUVO_RELEASE_STORE_FILE',
+        'RUVO_RELEASE_STORE_PASSWORD',
+        'RUVO_RELEASE_KEY_ALIAS',
+        'RUVO_RELEASE_KEY_PASSWORD'
+]
+def releaseSigning = releaseSigningKeys.collectEntries { key ->
+    [(key): findProperty(key) ?: System.getenv(key)]
+}
+def missingReleaseSigningKeys = releaseSigningKeys.findAll { !releaseSigning[it] }
+
+def releaseKeystoreFile = null
+if (missingReleaseSigningKeys.isEmpty()) {
+    def configuredPath = releaseSigning['RUVO_RELEASE_STORE_FILE'].toString()
+    def path = new File(configuredPath)
+    // Absolute paths are used as-is; relative paths resolve from the repository root.
+    releaseKeystoreFile = path.isAbsolute() ? path : new File(projectRoot, configuredPath)
+}
+def releaseSigningReady = missingReleaseSigningKeys.isEmpty() && releaseKeystoreFile.isFile()
+
+android {
+    ndkVersion rootProject.ext.ndkVersion
+
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    compileSdk rootProject.ext.compileSdkVersion
+
+    namespace 'com.ruvo.app'
+    buildFeatures {
+        buildConfig true
+    }
+    defaultConfig {
+        applicationId 'com.ruvo.app'
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.1.0"
+
+        buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+    }
+    signingConfigs {
+        debug {
+            // Standard React Native debug key; unchanged and still used by debug builds.
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        if (releaseSigningReady) {
+            release {
+                storeFile releaseKeystoreFile
+                storePassword releaseSigning['RUVO_RELEASE_STORE_PASSWORD'].toString()
+                keyAlias releaseSigning['RUVO_RELEASE_KEY_ALIAS'].toString()
+                keyPassword releaseSigning['RUVO_RELEASE_KEY_PASSWORD'].toString()
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            // Sign only with the external release keystore - never the debug key.
+            // A complete configuration is enforced before release tasks run (below).
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
+            def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
+            shrinkResources enableShrinkResources.toBoolean()
+            minifyEnabled enableMinifyInReleaseBuilds
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            def enablePngCrunchInRelease = findProperty('android.enablePngCrunchInReleaseBuilds') ?: 'true'
+            crunchPngs enablePngCrunchInRelease.toBoolean()
+        }
+    }
+}
+
+/**
+ * Fail explicitly instead of producing an unsigned or debug-signed release
+ * artifact. The guard only triggers when a release task is actually requested,
+ * so debug/development builds (e.g. `npm run android`) are unaffected.
+ */
+gradle.taskGraph.whenReady { graph ->
+    def releaseTaskRequested = graph.allTasks.any { task ->
+        task.project == project && task.name.toLowerCase().contains('release')
+    }
+    if (releaseTaskRequested && !releaseSigningReady) {
+        def problem = missingReleaseSigningKeys.isEmpty()
+                ? "keystore file not found at '${releaseKeystoreFile}'"
+                : "missing credential(s): ${missingReleaseSigningKeys.join(', ')}"
+        throw new GradleException((
+                "Release build refused: ${problem}. " +
+                "Provide all four of ${releaseSigningKeys.join(', ')} as Gradle " +
+                "properties (-P<NAME>=<value>) or environment variables. " +
+                "Release builds are never signed with the debug key; see ANDROID_RELEASE.md."
+        ).toString())
+    }
+}
+
+// Apply static values from `gradle.properties` to the `android.packagingOptions`
+// Accepts values in comma delimited lists, example:
+// android.packagingOptions.pickFirsts=/LICENSE,**/picasa.ini
+["pickFirsts", "excludes", "merges", "doNotStrip"].each { prop ->
+    // Split option: 'foo,bar' -> ['foo', 'bar']
+    def options = (findProperty("android.packagingOptions.$prop") ?: "").split(",");
+    // Trim all elements in place.
+    for (i in 0..<options.size()) options[i] = options[i].trim();
+    // `[] - ""` is essentially `[""].filter(Boolean)` removing all empty strings.
+    options -= ""
+
+    if (options.length > 0) {
+        println "android.packagingOptions.$prop += $options ($options.length)"
+        // Ex: android.packagingOptions.pickFirsts += '**/SCCS/**'
+        options.each {
+            android.packagingOptions[prop] += it
+        }
+    }
+}
+
+dependencies {
+    // The version of react-native is set by the React Native Gradle Plugin
+    implementation("com.facebook.react:react-android")
+
+    if (hermesEnabled.toBoolean()) {
+        implementation("com.facebook.react:hermes-android")
+    } else {
+        implementation jscFlavor
+    }
+}
