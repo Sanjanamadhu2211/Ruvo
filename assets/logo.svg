@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Ruvo">
+  <rect width="1024" height="1024" rx="225" fill="#101318"/>
+  <g transform="translate(-8 0)">
+    <path fill="#F6F4EE" d="M312 264H564A156 156 0 0 1 564 576H416V760H312ZM416 368V472H564A52 52 0 0 0 564 368Z"/>
+    <path fill="#3DDC97" d="M478 556H600L728 760H606Z"/>
+  </g>
+</svg>
