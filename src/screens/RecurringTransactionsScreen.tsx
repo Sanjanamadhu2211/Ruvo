@@ -1,10 +1,11 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TextInput,
@@ -27,11 +28,13 @@ import { formatFrequency, formatRecurrence } from '../lib/recurringEngine';
 import { validateRecurringForm } from '../lib/recurringForm';
 import type { RootStackParamList } from '../navigation/types';
 import { useTransactions } from '../state/TransactionsContext';
-import type {
-  RecurringFrequency,
-  RecurringTransaction,
-  TransactionType,
+import {
+  CategoryValidationError,
+  type RecurringFrequency,
+  type RecurringTransaction,
+  type TransactionType,
 } from '../storage/types';
+import { assertValidCategoryInput } from '../storage/validation';
 import { responsivePageContentStyle, touchTargetStyle } from '../theme/layout';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import {
@@ -62,6 +65,13 @@ const CUSTOM_UNITS: { value: RecurringFrequency; label: string }[] = [
   { value: 'yearly', label: 'Years' },
 ];
 
+function categoryErrorMessage(error: unknown): string {
+  if (error instanceof CategoryValidationError) return error.errors[0].message;
+  return error instanceof Error && error.message
+    ? error.message
+    : 'Could not create the category. Please try again.';
+}
+
 export default function RecurringTransactionsScreen({ navigation }: Props) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -69,6 +79,7 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
   const {
     recurring,
     activeCategories,
+    addCategory,
     addRecurring,
     deleteRecurring,
     toggleRecurringActive,
@@ -79,6 +90,12 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
   const [type, setType] = useState<TransactionType>('expense');
   const [amountRupees, setAmountRupees] = useState('');
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [showCategoryCreate, setShowCategoryCreate] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+  const categoryScrollRef = useRef<ScrollViewInstance>(null);
+  const scrollToCategoryName = useRef<string | null>(null);
   const [repeat, setRepeat] = useState<RecurringFrequency | 'custom'>('monthly');
   const [customInterval, setCustomInterval] = useState('2');
   const [customUnit, setCustomUnit] = useState<RecurringFrequency>('monthly');
@@ -103,6 +120,9 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
     setType('expense');
     setAmountRupees('');
     setCategoryId(null);
+    setShowCategoryCreate(false);
+    setNewCategoryName('');
+    setCategoryError(null);
     setRepeat('monthly');
     setCustomInterval('2');
     setCustomUnit('monthly');
@@ -110,6 +130,24 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
     setDescription('');
     setErrorMessage(null);
     setShowAddModal(true);
+  };
+
+  const handleCreateCategory = async () => {
+    setIsCreatingCategory(true);
+    setCategoryError(null);
+    try {
+      const input = assertValidCategoryInput({ type, name: newCategoryName });
+      scrollToCategoryName.current = input.name;
+      const created = await addCategory(input);
+      setCategoryId(created.id);
+      setNewCategoryName('');
+      setShowCategoryCreate(false);
+    } catch (err) {
+      scrollToCategoryName.current = null;
+      setCategoryError(categoryErrorMessage(err));
+    } finally {
+      setIsCreatingCategory(false);
+    }
   };
 
   const handleCreate = async () => {
@@ -487,27 +525,101 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
 
                 <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>Category</Text>
-                  <View style={styles.chipWrap}>
-                    {categoriesForType.map((cat) => {
-                      const active = selectedCategoryId === cat.id;
-                      return (
-                        <Pressable
-                          key={cat.id}
-                          style={[styles.chip, active ? styles.chipActive : null]}
-                          onPress={() => setCategoryId(cat.id)}
-                        >
-                          <Text
-                            style={[
-                              styles.chipText,
-                              active ? styles.chipTextActive : null,
-                            ]}
+                  <View style={styles.categoryRow}>
+                    <ScrollView
+                      ref={categoryScrollRef}
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      keyboardShouldPersistTaps="handled"
+                      style={styles.categoryScroll}
+                      contentContainerStyle={styles.categoryChips}
+                    >
+                      {categoriesForType.map((cat) => {
+                        const active = selectedCategoryId === cat.id;
+                        return (
+                          <Pressable
+                            key={cat.id}
+                            style={[styles.chip, active ? styles.chipActive : null]}
+                            onPress={() => setCategoryId(cat.id)}
+                            onLayout={({ nativeEvent: { layout } }) => {
+                              if (cat.name !== scrollToCategoryName.current) return;
+                              scrollToCategoryName.current = null;
+                              categoryScrollRef.current?.scrollTo({ x: layout.x, animated: true });
+                            }}
                           >
-                            {cat.name}
+                            <Text
+                              style={[
+                                styles.chipText,
+                                active ? styles.chipTextActive : null,
+                              ]}
+                            >
+                              {cat.name}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                    <Pressable
+                      style={styles.chip}
+                      onPress={() => {
+                        setCategoryError(null);
+                        setShowCategoryCreate(true);
+                      }}
+                      disabled={isSubmitting}
+                      accessibilityRole="button"
+                      accessibilityLabel="Create a new category"
+                      accessibilityState={{ disabled: isSubmitting }}
+                    >
+                      <Icon name="add" size={18} color={colors.primary} />
+                    </Pressable>
+                  </View>
+                  {showCategoryCreate ? (
+                    <View style={styles.categoryCreateBox}>
+                      <TextInput
+                        style={styles.input}
+                        value={newCategoryName}
+                        onChangeText={(text) => {
+                          setNewCategoryName(text);
+                          setCategoryError(null);
+                        }}
+                        placeholder="Category name"
+                        placeholderTextColor={colors.textSecondary}
+                        maxLength={40}
+                        editable={!isCreatingCategory}
+                        accessibilityLabel="New category name"
+                      />
+                      {categoryError ? (
+                        <Text style={styles.errorText} accessibilityRole="alert">
+                          {categoryError}
+                        </Text>
+                      ) : null}
+                      <View style={styles.modalActionsRow}>
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.secondaryBtn,
+                            pressed ? styles.pressed : null,
+                          ]}
+                          onPress={() => setShowCategoryCreate(false)}
+                          disabled={isCreatingCategory}
+                        >
+                          <Text style={styles.secondaryBtnText}>Cancel</Text>
+                        </Pressable>
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.primaryBtn,
+                            styles.flexBtn,
+                            pressed ? styles.primaryBtnPressed : null,
+                          ]}
+                          onPress={() => void handleCreateCategory()}
+                          disabled={isCreatingCategory}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            {isCreatingCategory ? 'Saving…' : 'Add'}
                           </Text>
                         </Pressable>
-                      );
-                    })}
-                  </View>
+                      </View>
+                    </View>
+                  ) : null}
                 </View>
 
                 <View style={styles.fieldGroup}>
@@ -757,6 +869,27 @@ const createStyles = (colors: ThemeColors) =>
     chipWrap: {
       flexDirection: 'row',
       flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    categoryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    categoryScroll: {
+      flex: 1,
+    },
+    categoryChips: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    categoryCreateBox: {
+      padding: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.borderSubtle,
+      backgroundColor: colors.background,
       gap: spacing.sm,
     },
     customRow: {
