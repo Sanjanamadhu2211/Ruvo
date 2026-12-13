@@ -13,7 +13,7 @@ import {
   TombstoneEntityType,
   TransactionType,
 } from './types';
-import { MAX_AMOUNT_MINOR_UNITS } from './validation';
+import { isValidIntervalCount, MAX_AMOUNT_MINOR_UNITS } from './validation';
 
 const DATE_REGEX = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 const FREQUENCIES: ReadonlyArray<RecurringFrequency> = ['daily', 'weekly', 'monthly', 'yearly'];
@@ -298,6 +298,8 @@ export function validateBackupPayloadWithMeta(raw: unknown): ValidatedBackupWith
       throw new BackupValidationError(`Recurring transaction at index ${i} is not an object.`);
     }
     const { id, amountMinor, type, categoryId, description, frequency, nextDueDate, isActive } = rec;
+    // Backups made before interval_count existed repeat every 1 unit.
+    const intervalCount = rec.intervalCount === undefined ? 1 : rec.intervalCount;
 
     if (!isPositiveInt(id)) {
       throw new BackupValidationError(`Recurring transaction at index ${i} has an invalid id.`);
@@ -338,6 +340,11 @@ export function validateBackupPayloadWithMeta(raw: unknown): ValidatedBackupWith
     if (!FREQUENCIES.includes(frequency)) {
       throw new BackupValidationError(`Recurring transaction ${id} has invalid frequency "${frequency}".`);
     }
+    if (!isValidIntervalCount(intervalCount)) {
+      throw new BackupValidationError(
+        `Recurring transaction ${id} has an invalid intervalCount. Must be a whole number from 1 to 999.`
+      );
+    }
     if (!isValidIsoDate(nextDueDate)) {
       throw new BackupValidationError(
         `Recurring transaction ${id} nextDueDate "${nextDueDate}" must be a valid ISO 8601 calendar date.`
@@ -362,6 +369,7 @@ export function validateBackupPayloadWithMeta(raw: unknown): ValidatedBackupWith
           ? description.trim()
           : null,
       frequency: frequency as RecurringFrequency,
+      intervalCount,
       nextDueDate,
       isActive: isActive !== false,
       createdAt: rec.createdAt,

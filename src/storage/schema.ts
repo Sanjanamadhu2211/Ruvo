@@ -1,7 +1,7 @@
 import { withAtomicTransaction } from './transaction';
 import { SQLiteDatabaseLike, TransactionType } from './types';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** Built-in categories seeded on fresh installs and during the v1 -> v2 migration. */
 export const BUILTIN_CATEGORIES: ReadonlyArray<{ type: TransactionType; name: string }> = [
@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS recurring_transactions (
   category_id INTEGER NOT NULL REFERENCES categories(id),
   description TEXT,
   frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+  interval_count INTEGER NOT NULL DEFAULT 1 CHECK (typeof(interval_count) = 'integer' AND interval_count BETWEEN 1 AND 999),
   next_due_date TEXT NOT NULL CHECK (length(next_due_date) = 10),
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   created_at INTEGER NOT NULL,
@@ -147,6 +148,16 @@ CREATE TABLE IF NOT EXISTS accounts (
  subtitle TEXT, institution_initials TEXT, institution_color TEXT, sort_order INTEGER NOT NULL,
  last_synced_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );`;
+
+async function migrateV5ToV6(db: SQLiteDatabaseLike): Promise<void> {
+  const recurringCols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(recurring_transactions);');
+  if (!recurringCols.some((c) => c.name === 'interval_count')) {
+    await db.execAsync(
+      'ALTER TABLE recurring_transactions ADD COLUMN interval_count INTEGER NOT NULL DEFAULT 1 CHECK (typeof(interval_count) = \'integer\' AND interval_count BETWEEN 1 AND 999);'
+    );
+  }
+  await db.execAsync('PRAGMA user_version = 6;');
+}
 
 async function migrateV4ToV5(db: SQLiteDatabaseLike): Promise<void> {
   await db.execAsync(CREATE_ACCOUNTS_TABLE_SQL);
@@ -329,6 +340,9 @@ export async function initializeSchema(db: SQLiteDatabaseLike): Promise<void> {
       }
       if (currentVersion < 5) {
         await migrateV4ToV5(tx);
+      }
+      if (currentVersion < 6) {
+        await migrateV5ToV6(tx);
       }
     }
     for (const statement of V4_INDEXES_SQL) await tx.execAsync(statement);

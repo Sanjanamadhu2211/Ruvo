@@ -64,6 +64,7 @@ interface RecurringRow {
   category_id: number;
   description: string | null;
   frequency: BackupRecurring['frequency'];
+  interval_count: number;
   next_due_date: string;
   is_active: number;
   created_at: number;
@@ -128,7 +129,7 @@ export async function exportBackupData(
     }));
 
     const recurringRows = await db.getAllAsync<RecurringRow>(
-      `SELECT id, amount_minor, type, category_id, description, frequency, next_due_date,
+      `SELECT id, amount_minor, type, category_id, description, frequency, interval_count, next_due_date,
               is_active, created_at, updated_at
        FROM recurring_transactions ORDER BY id ASC;`
     );
@@ -139,6 +140,7 @@ export async function exportBackupData(
       categoryId: r.category_id,
       description: r.description,
       frequency: r.frequency,
+      intervalCount: r.interval_count,
       nextDueDate: r.next_due_date,
       isActive: r.is_active === 1,
       createdAt: r.created_at,
@@ -288,8 +290,8 @@ export async function restoreBackupData(
 
     await insertInChunks(
       tx,
-      'INSERT INTO recurring_transactions (id, amount_minor, type, category_id, description, frequency, next_due_date, is_active, created_at, updated_at)',
-      '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO recurring_transactions (id, amount_minor, type, category_id, description, frequency, interval_count, next_due_date, is_active, created_at, updated_at)',
+      '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       10,
       recurring,
       (rec) => [
@@ -299,6 +301,7 @@ export async function restoreBackupData(
         rec.categoryId,
         rec.description,
         rec.frequency,
+        rec.intervalCount,
         rec.nextDueDate,
         rec.isActive ? 1 : 0,
         rec.createdAt,

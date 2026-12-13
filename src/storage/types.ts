@@ -155,6 +155,8 @@ export interface RecurringTransaction {
   categoryId: number;
   description: string | null;
   frequency: RecurringFrequency;
+  /** Repeats every N units of `frequency`, N = 1..999. */
+  intervalCount: number;
   nextDueDate: string;
   isActive: boolean;
   createdAt: number;
@@ -167,6 +169,7 @@ export interface NewRecurringInput {
   categoryId: unknown;
   description?: unknown;
   frequency: unknown;
+  intervalCount?: unknown;
   nextDueDate: unknown;
   isActive?: boolean;
 }
@@ -450,6 +453,7 @@ export interface BackupRecurring {
   categoryId: number;
   description: string | null;
   frequency: RecurringFrequency;
+  intervalCount: number;
   nextDueDate: string;
   isActive: boolean;
   createdAt: number;

@@ -22,9 +22,15 @@ import {
   Transaction,
   TransactionType,
 } from './types';
-import { isValidCalendarDate, MAX_AMOUNT_MINOR_UNITS } from './validation';
+import { isValidCalendarDate, isValidIntervalCount, MAX_AMOUNT_MINOR_UNITS } from './validation';
 
 const FREQUENCIES: ReadonlyArray<RecurringFrequency> = ['daily', 'weekly', 'monthly', 'yearly'];
+
+/** A missing key comes from an older peer, so keep the local interval instead of resetting it to 1. */
+export function resolveIntervalCount(incoming: number | null | undefined, local: number | undefined): number {
+  if (incoming !== undefined) return incoming ?? 1;
+  return local ?? 1;
+}
 
 /** Entity types in deletion order: dependents before the categories they point at. */
 const TOMBSTONE_DELETE_ORDER: ReadonlyArray<TombstoneEntityType> = [
@@ -706,6 +712,15 @@ async function applyRecurring(
     return;
   }
 
+  const localInterval = recurring.intervalCount === undefined
+    ? await db.getFirstAsync<{ interval_count: number }>('SELECT interval_count FROM recurring_transactions WHERE id = ?;', recurring.id)
+    : null;
+  const intervalCount = resolveIntervalCount(recurring.intervalCount, localInterval?.interval_count);
+  if (!isValidIntervalCount(intervalCount)) {
+    counts.skipped += 1;
+    return;
+  }
+
   const createdAt = toEpochMs(recurring.createdAt);
   const incomingTimestamp = lastChanged(recurring.updatedAt, createdAt);
   if (createdAt <= 0 || incomingTimestamp <= 0) {
@@ -740,13 +755,14 @@ async function applyRecurring(
       await db.runAsync(
         `UPDATE recurring_transactions
          SET amount_minor = ?, type = ?, category_id = ?, description = ?, frequency = ?,
-             next_due_date = ?, is_active = ?, updated_at = ?
+             interval_count = ?, next_due_date = ?, is_active = ?, updated_at = ?
          WHERE id = ?;`,
         recurring.amountMinor,
         recurring.type,
         recurring.categoryId,
         description,
         recurring.frequency,
+        intervalCount,
         recurring.nextDueDate,
         isActive,
         incomingTimestamp,
@@ -756,15 +772,16 @@ async function applyRecurring(
     } else {
       await db.runAsync(
         `INSERT INTO recurring_transactions
-           (id, amount_minor, type, category_id, description, frequency, next_due_date,
+           (id, amount_minor, type, category_id, description, frequency, interval_count, next_due_date,
             is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
         recurring.id,
         recurring.amountMinor,
         recurring.type,
         recurring.categoryId,
         description,
         recurring.frequency,
+        intervalCount,
         recurring.nextDueDate,
         isActive,
         createdAt,

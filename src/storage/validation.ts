@@ -12,11 +12,21 @@ import {
 } from './types';
 
 export const MAX_AMOUNT_MINOR_UNITS = Number.MAX_SAFE_INTEGER;
+export const MAX_RECURRING_INTERVAL_COUNT = 999;
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value);
+}
+
+export function isValidIntervalCount(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_RECURRING_INTERVAL_COUNT
+  );
 }
 
 export function isValidCalendarDate(date: string): boolean {

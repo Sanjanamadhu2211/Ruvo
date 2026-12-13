@@ -15,11 +15,11 @@ export function budgetHorizon(now: Date, remainingMinor: number) {
 
 
 export function budgetSummary(
-  recurring: readonly Pick<RecurringTransaction, 'isActive' | 'type' | 'frequency' | 'amountMinor'>[],
+  recurring: readonly Pick<RecurringTransaction, 'isActive' | 'type' | 'frequency' | 'intervalCount' | 'amountMinor'>[],
   goals: readonly Pick<FinancialGoal, 'status' | 'currentSavedMinor'>[],
 ) {
   return {
-    fixedOutflowMinor: recurring.filter(item => item.isActive && item.type === 'expense' && item.frequency === 'monthly').reduce((total, item) => checkedAdd(total, item.amountMinor), 0),
+    fixedOutflowMinor: recurring.filter(item => item.isActive && item.type === 'expense' && item.frequency === 'monthly' && item.intervalCount === 1).reduce((total, item) => checkedAdd(total, item.amountMinor), 0),
     savingsMinor: goals.filter(goal => goal.status === 'active').reduce((total, goal) => checkedAdd(total, goal.currentSavedMinor), 0),
   };
 }

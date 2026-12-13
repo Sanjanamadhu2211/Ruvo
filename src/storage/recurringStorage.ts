@@ -1,5 +1,5 @@
 import { calculateNextDueDate } from '../lib/recurringEngine';
-import { isValidCalendarDate } from './validation';
+import { isValidCalendarDate, isValidIntervalCount } from './validation';
 import { createInitGuard } from './initGuard';
 import { initializeSchema } from './schema';
 import { createSyncStorage } from './syncStorage';
@@ -21,6 +21,7 @@ interface RecurringRow {
   category_id: number;
   description: string | null;
   frequency: RecurringFrequency;
+  interval_count: number;
   next_due_date: string;
   is_active: number;
   created_at: number;
@@ -35,6 +36,7 @@ function rowToRecurring(row: RecurringRow): RecurringTransaction {
     categoryId: row.category_id,
     description: row.description,
     frequency: row.frequency,
+    intervalCount: row.interval_count,
     nextDueDate: row.next_due_date,
     isActive: row.is_active === 1,
     createdAt: row.created_at,
@@ -53,7 +55,7 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
     async listRecurring(): Promise<RecurringTransaction[]> {
       await ensureInitialized();
       const rows = await db.getAllAsync<RecurringRow>(
-        `SELECT id, amount_minor, type, category_id, description, frequency, next_due_date, is_active, created_at, updated_at
+        `SELECT id, amount_minor, type, category_id, description, frequency, interval_count, next_due_date, is_active, created_at, updated_at
          FROM recurring_transactions
          ORDER BY is_active DESC, next_due_date ASC, id ASC;`
       );
@@ -79,6 +81,11 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
         throw new Error(`Invalid frequency: ${input.frequency}`);
       }
 
+      const intervalCount = input.intervalCount === undefined ? 1 : Number(input.intervalCount);
+      if (!isValidIntervalCount(intervalCount)) {
+        throw new Error(`Recurring interval must be a whole number from 1 to 999: ${input.intervalCount}`);
+      }
+
       const nextDueDate = String(input.nextDueDate);
       if (!isValidCalendarDate(nextDueDate)) {
         throw new Error(`Invalid nextDueDate format: ${nextDueDate}`);
@@ -102,13 +109,14 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
         const now = Date.now();
         const result = await tx.runAsync(
           `INSERT INTO recurring_transactions
-             (amount_minor, type, category_id, description, frequency, next_due_date, is_active, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+             (amount_minor, type, category_id, description, frequency, interval_count, next_due_date, is_active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
           amountMinor,
           type,
           categoryId,
           description,
           frequency,
+          intervalCount,
           nextDueDate,
           isActive ? 1 : 0,
           now,
@@ -122,6 +130,7 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
           categoryId,
           description,
           frequency,
+          intervalCount,
           nextDueDate,
           isActive,
           createdAt: now,
@@ -138,7 +147,7 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
       // (which advances next_due_date) or toggle is not silently reverted.
       return withAtomicTransaction(db, async (tx) => {
         const existing = await tx.getFirstAsync<RecurringRow>(
-          `SELECT id, amount_minor, type, category_id, description, frequency, next_due_date, is_active, created_at, updated_at
+          `SELECT id, amount_minor, type, category_id, description, frequency, interval_count, next_due_date, is_active, created_at, updated_at
            FROM recurring_transactions WHERE id = ?;`,
           id
         );
@@ -174,6 +183,14 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
           }
         }
 
+        let intervalCount = existing.interval_count;
+        if (input.intervalCount !== undefined) {
+          intervalCount = Number(input.intervalCount);
+          if (!isValidIntervalCount(intervalCount)) {
+            throw new Error(`Recurring interval must be a whole number from 1 to 999: ${input.intervalCount}`);
+          }
+        }
+
         let nextDueDate = existing.next_due_date;
         if (input.nextDueDate !== undefined) {
           nextDueDate = String(input.nextDueDate);
@@ -195,12 +212,13 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
         const now = Date.now();
         await tx.runAsync(
           `UPDATE recurring_transactions
-           SET amount_minor = ?, category_id = ?, description = ?, frequency = ?, next_due_date = ?, is_active = ?, updated_at = ?
+           SET amount_minor = ?, category_id = ?, description = ?, frequency = ?, interval_count = ?, next_due_date = ?, is_active = ?, updated_at = ?
            WHERE id = ?;`,
           amountMinor,
           categoryId,
           description,
           frequency,
+          intervalCount,
           nextDueDate,
           isActive ? 1 : 0,
           now,
@@ -214,6 +232,7 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
           categoryId,
           description,
           frequency,
+          intervalCount,
           nextDueDate,
           isActive,
           createdAt: existing.created_at,
@@ -257,13 +276,13 @@ export function createRecurringStorage(db: SQLiteDatabaseLike): RecurringStorage
 
       return withAtomicTransaction(db, async (tx) => {
         const schedule = await tx.getFirstAsync<RecurringRow>(
-          `SELECT id, amount_minor, type, category_id, description, frequency, next_due_date, is_active, created_at, updated_at
+          `SELECT id, amount_minor, type, category_id, description, frequency, interval_count, next_due_date, is_active, created_at, updated_at
            FROM recurring_transactions WHERE id = ?;`,
           id
         );
         if (!schedule) throw new Error(`Recurring schedule ${id} not found.`);
         const applyDate = asOfDate || schedule.next_due_date;
-        const nextDue = calculateNextDueDate(schedule.next_due_date, schedule.frequency);
+        const nextDue = calculateNextDueDate(schedule.next_due_date, schedule.frequency, schedule.interval_count);
         const now = Date.now();
 
         // 1. Insert into transactions

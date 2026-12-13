@@ -93,6 +93,7 @@ interface RecurringRow {
   category_id: number;
   description: string | null;
   frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  interval_count: number;
   next_due_date: string;
   is_active: number;
   created_at: number;
@@ -162,6 +163,7 @@ function rowToRecurring(row: RecurringRow): RecurringTransaction {
     categoryId: row.category_id,
     description: row.description,
     frequency: row.frequency,
+    intervalCount: row.interval_count,
     nextDueDate: row.next_due_date,
     isActive: row.is_active === 1,
     createdAt: row.created_at,
@@ -397,7 +399,7 @@ export function createSyncStorage(
     async listChangedRecurring(sinceTimestamp: number): Promise<RecurringTransaction[]> {
       await ensureInitialized();
       const rows = await db.getAllAsync<RecurringRow>(
-        `SELECT id, amount_minor, type, category_id, description, frequency, next_due_date, is_active, created_at, updated_at
+        `SELECT id, amount_minor, type, category_id, description, frequency, interval_count, next_due_date, is_active, created_at, updated_at
          FROM recurring_transactions
          WHERE updated_at > ?
          ORDER BY id ASC;`,
