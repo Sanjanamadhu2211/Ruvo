@@ -65,3 +65,18 @@ export function formatFrequency(freq: RecurringFrequency): string {
       return freq;
   }
 }
+
+const UNIT_NOUNS: Record<RecurringFrequency, string> = {
+  daily: 'day',
+  weekly: 'week',
+  monthly: 'month',
+  yearly: 'year',
+};
+
+/**
+ * Label for a schedule's cadence, e.g. "Monthly" or "Every 3 months".
+ */
+export function formatRecurrence(freq: RecurringFrequency, intervalCount: number): string {
+  if (intervalCount === 1) return formatFrequency(freq);
+  return `Every ${intervalCount} ${UNIT_NOUNS[freq]}s`;
+}

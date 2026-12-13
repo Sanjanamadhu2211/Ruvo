@@ -22,8 +22,9 @@ import {
 } from '../components/ui/Primitives';
 import { getCategoryVisual } from '../lib/categoryVisuals';
 import { todayISO } from '../lib/dates';
-import { formatMinorUnits, parseAmountToMinorUnits } from '../lib/money';
-import { formatFrequency } from '../lib/recurringEngine';
+import { formatMinorUnits } from '../lib/money';
+import { formatFrequency, formatRecurrence } from '../lib/recurringEngine';
+import { validateRecurringForm } from '../lib/recurringForm';
 import type { RootStackParamList } from '../navigation/types';
 import { useTransactions } from '../state/TransactionsContext';
 import type {
@@ -52,6 +53,15 @@ const FREQUENCIES: RecurringFrequency[] = [
   'yearly',
 ];
 
+const REPEAT_CHOICES: (RecurringFrequency | 'custom')[] = [...FREQUENCIES, 'custom'];
+
+const CUSTOM_UNITS: { value: RecurringFrequency; label: string }[] = [
+  { value: 'daily', label: 'Days' },
+  { value: 'weekly', label: 'Weeks' },
+  { value: 'monthly', label: 'Months' },
+  { value: 'yearly', label: 'Years' },
+];
+
 export default function RecurringTransactionsScreen({ navigation }: Props) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -69,7 +79,9 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
   const [type, setType] = useState<TransactionType>('expense');
   const [amountRupees, setAmountRupees] = useState('');
   const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
+  const [repeat, setRepeat] = useState<RecurringFrequency | 'custom'>('monthly');
+  const [customInterval, setCustomInterval] = useState('2');
+  const [customUnit, setCustomUnit] = useState<RecurringFrequency>('monthly');
   const [nextDueDate, setNextDueDate] = useState(todayISO);
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -80,14 +92,20 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
     [activeCategories, type]
   );
 
+  const selectedCategoryId = categoriesForType.some((c) => c.id === categoryId)
+    ? categoryId
+    : (categoriesForType[0]?.id ?? null);
+
   const getCategoryName = (catId: number) =>
     activeCategories.find((c) => c.id === catId)?.name ?? 'Unknown';
 
   const handleOpenAddModal = () => {
     setType('expense');
     setAmountRupees('');
-    setCategoryId(categoriesForType[0]?.id ?? null);
-    setFrequency('monthly');
+    setCategoryId(null);
+    setRepeat('monthly');
+    setCustomInterval('2');
+    setCustomUnit('monthly');
     setNextDueDate(todayISO());
     setDescription('');
     setErrorMessage(null);
@@ -95,38 +113,25 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
   };
 
   const handleCreate = async () => {
-    const parseRes = parseAmountToMinorUnits(amountRupees);
-    if (!parseRes.ok) {
-      setErrorMessage(parseRes.error);
-      return;
-    }
-    const amountMinor = parseRes.amountMinor;
-    if (amountMinor <= 0) {
-      setErrorMessage('Please enter a valid amount greater than 0.');
-      return;
-    }
-    const selectedCat = categoryId ?? categoriesForType[0]?.id;
-    if (!selectedCat) {
-      setErrorMessage('Please select a category.');
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDueDate)) {
-      setErrorMessage('Please enter a valid date in YYYY-MM-DD format.');
+    const isCustom = repeat === 'custom';
+    const validation = validateRecurringForm({
+      type,
+      amount: amountRupees,
+      categoryId: selectedCategoryId,
+      frequency: isCustom ? customUnit : repeat,
+      intervalCount: isCustom ? customInterval : '1',
+      nextDueDate,
+      description,
+    });
+    if (!validation.ok) {
+      setErrorMessage(validation.message);
       return;
     }
 
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      await addRecurring({
-        amountMinor,
-        type,
-        categoryId: selectedCat,
-        frequency,
-        nextDueDate,
-        description: description.trim() || undefined,
-        isActive: true,
-      });
+      await addRecurring(validation.input);
       setShowAddModal(false);
     } catch (err) {
       setErrorMessage(
@@ -170,7 +175,7 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
   const handleDelete = (item: RecurringTransaction) => {
     Alert.alert(
       'Delete recurring schedule',
-      `Delete this ${formatFrequency(item.frequency).toLowerCase()} schedule? Past transactions will be preserved.`,
+      `Delete this ${formatRecurrence(item.frequency, item.intervalCount).toLowerCase()} schedule? Past transactions will be preserved.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -257,7 +262,7 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
                       {item.description || catName}
                     </Text>
                     <Text style={styles.metaText}>
-                      {catName} · {formatFrequency(item.frequency)}
+                      {catName} · {formatRecurrence(item.frequency, item.intervalCount)}
                     </Text>
                   </View>
                   <Text
@@ -379,10 +384,7 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
                         ]}
                         onPress={() => {
                           setType(option);
-                          const cats = activeCategories.filter(
-                            (c) => c.type === option
-                          );
-                          setCategoryId(cats[0]?.id ?? null);
+                          setCategoryId(null);
                         }}
                       >
                         <Text
@@ -412,15 +414,28 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
                 </View>
 
                 <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>Description</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={description}
+                    onChangeText={setDescription}
+                    placeholder="e.g. Apartment rent, Netflix"
+                    placeholderTextColor={colors.textSecondary}
+                    maxLength={120}
+                    accessibilityLabel="Recurring description"
+                  />
+                </View>
+
+                <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>Frequency</Text>
                   <View style={styles.chipWrap}>
-                    {FREQUENCIES.map((freq) => {
-                      const active = frequency === freq;
+                    {REPEAT_CHOICES.map((choice) => {
+                      const active = repeat === choice;
                       return (
                         <Pressable
-                          key={freq}
+                          key={choice}
                           style={[styles.chip, active ? styles.chipActive : null]}
-                          onPress={() => setFrequency(freq)}
+                          onPress={() => setRepeat(choice)}
                         >
                           <Text
                             style={[
@@ -428,20 +443,53 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
                               active ? styles.chipTextActive : null,
                             ]}
                           >
-                            {formatFrequency(freq)}
+                            {choice === 'custom' ? 'Custom' : formatFrequency(choice)}
                           </Text>
                         </Pressable>
                       );
                     })}
                   </View>
+                  {repeat === 'custom' ? (
+                    <View style={styles.customRow}>
+                      <Text style={styles.metaText}>Every</Text>
+                      <TextInput
+                        style={[styles.input, styles.customCountInput]}
+                        value={customInterval}
+                        onChangeText={setCustomInterval}
+                        keyboardType="number-pad"
+                        maxLength={3}
+                        accessibilityLabel="Repeat every"
+                      />
+                      <View style={styles.chipWrap}>
+                        {CUSTOM_UNITS.map((unit) => {
+                          const active = customUnit === unit.value;
+                          return (
+                            <Pressable
+                              key={unit.value}
+                              style={[styles.chip, active ? styles.chipActive : null]}
+                              onPress={() => setCustomUnit(unit.value)}
+                            >
+                              <Text
+                                style={[
+                                  styles.chipText,
+                                  active ? styles.chipTextActive : null,
+                                ]}
+                              >
+                                {unit.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ) : null}
                 </View>
 
                 <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>Category</Text>
                   <View style={styles.chipWrap}>
                     {categoriesForType.map((cat) => {
-                      const active =
-                        (categoryId ?? categoriesForType[0]?.id) === cat.id;
+                      const active = selectedCategoryId === cat.id;
                       return (
                         <Pressable
                           key={cat.id}
@@ -471,19 +519,6 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
                     placeholder="YYYY-MM-DD"
                     placeholderTextColor={colors.textSecondary}
                     accessibilityLabel="Next due date"
-                  />
-                </View>
-
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>Description (optional)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={description}
-                    onChangeText={setDescription}
-                    placeholder="e.g. Apartment rent, Netflix"
-                    placeholderTextColor={colors.textSecondary}
-                    maxLength={120}
-                    accessibilityLabel="Optional description"
                   />
                 </View>
 
@@ -723,6 +758,16 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: spacing.sm,
+    },
+    customRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    customCountInput: {
+      width: 72,
+      textAlign: 'center',
     },
     chip: {
       ...touchTargetStyle,
