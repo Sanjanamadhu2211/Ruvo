@@ -1,3 +1,5 @@
+import { isValidCalendarDate } from '../storage/validation';
+
 function pad2(value: number): string {
   return value < 10 ? `0${value}` : String(value);
 }
@@ -6,6 +8,11 @@ function pad2(value: number): string {
 export function todayISO(): string {
   const now = new Date();
   return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+/** The typed date if it is a real YYYY-MM-DD date, otherwise today. */
+export function dateOrToday(value: string): string {
+  return isValidCalendarDate(value) ? value : todayISO();
 }
 
 /** Inclusive local-calendar month bounds in the YYYY-MM-DD form storage uses. */

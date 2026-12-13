@@ -7,7 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class RuvoSQLitePackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-    listOf(RuvoSQLiteModule(context), RuvoFileModule(context))
+    listOf(RuvoSQLiteModule(context), RuvoFileModule(context), RuvoDatePickerModule(context))
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
     emptyList()

@@ -23,6 +23,7 @@ import {
 } from '../components/ui/Primitives';
 import { getCategoryVisual } from '../lib/categoryVisuals';
 import { todayISO } from '../lib/dates';
+import { defaultDatePicker } from '../lib/datePicker';
 import { formatMinorUnits } from '../lib/money';
 import { formatFrequency, formatRecurrence } from '../lib/recurringEngine';
 import { validateRecurringForm } from '../lib/recurringForm';
@@ -147,6 +148,17 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
       setCategoryError(categoryErrorMessage(err));
     } finally {
       setIsCreatingCategory(false);
+    }
+  };
+
+  const handlePickDueDate = async () => {
+    try {
+      const picked = await defaultDatePicker.pickDate(nextDueDate);
+      if (picked) setNextDueDate(picked);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Could not open the date picker.'
+      );
     }
   };
 
@@ -624,14 +636,27 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
 
                 <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>Next due date</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={nextDueDate}
-                    onChangeText={setNextDueDate}
-                    placeholder="YYYY-MM-DD"
-                    placeholderTextColor={colors.textSecondary}
-                    accessibilityLabel="Next due date"
-                  />
+                  <View style={styles.inputRow}>
+                    <TextInput
+                      style={[styles.input, styles.flexBtn]}
+                      value={nextDueDate}
+                      onChangeText={setNextDueDate}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={colors.textSecondary}
+                      accessibilityLabel="Next due date"
+                    />
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.dateBtn,
+                        pressed ? styles.pressed : null,
+                      ]}
+                      onPress={() => void handlePickDueDate()}
+                      accessibilityRole="button"
+                      accessibilityLabel="Pick next due date"
+                    >
+                      <Icon name="calendar_month" size={22} color={colors.primary} />
+                    </Pressable>
+                  </View>
                 </View>
 
                 {errorMessage ? (
@@ -865,6 +890,21 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: spacing.md,
       ...typography.body,
       color: colors.textPrimary,
+    },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    dateBtn: {
+      ...touchTargetStyle,
+      width: 48,
+      height: 48,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.borderControl,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     chipWrap: {
       flexDirection: 'row',
