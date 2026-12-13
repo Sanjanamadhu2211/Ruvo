@@ -470,6 +470,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
+      flexShrink: 0,
     },
     backButton: {
       marginLeft: -spacing.xs,
@@ -529,17 +530,21 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'baseline',
       gap: spacing.sm,
       flex: 1,
+      minWidth: 0,
     },
     sectionTitle: {
       ...typography.section,
+      flexShrink: 1,
       color: colors.textPrimary,
     },
     sectionMeta: {
       ...typography.caption,
+      flexShrink: 1,
       color: colors.textSecondary,
     },
     sectionAction: {
       ...touchTargetStyle,
+      flexShrink: 0,
       justifyContent: 'center',
       alignItems: 'flex-end',
       paddingHorizontal: spacing.xs,
@@ -552,6 +557,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     pill: {
       alignSelf: 'flex-start',
+      flexShrink: 0,
       borderRadius: radius.pill,
       paddingHorizontal: 10,
       paddingVertical: 4,

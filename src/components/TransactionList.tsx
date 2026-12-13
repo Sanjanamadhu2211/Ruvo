@@ -154,10 +154,12 @@ const createStyles = (colors: ThemeColors) =>
     },
     sectionDate: {
       ...typography.overline,
+      flexShrink: 1,
       color: colors.textSecondary,
     },
     sectionTotal: {
       ...typography.caption,
+      flexShrink: 0,
       fontFamily: 'Inter-600',
       fontVariant: ['tabular-nums'],
       color: colors.textSecondary,
@@ -207,6 +209,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     rowAmount: {
       ...typography.amount,
+      flexShrink: 0,
       color: colors.textPrimary,
     },
     incomeText: {

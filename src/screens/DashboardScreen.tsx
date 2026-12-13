@@ -272,7 +272,7 @@ export default function DashboardScreen() {
                       ? 'Set a budget to see daily safe spend'
                       : 'Month complete'}
                 </Text>
-                <Text style={styles.metaText}>
+                <Text style={[styles.metaText, styles.daysLeftText]}>
                   {spend.daysLeft} {spend.daysLeft === 1 ? 'day' : 'days'} left
                 </Text>
               </View>
@@ -307,8 +307,10 @@ export default function DashboardScreen() {
               <SurfaceCard padded={false}>
                 {recent.length === 0 ? (
                   <View style={styles.emptyActivity}>
-                    <Text style={styles.emptyTitle}>No transactions yet</Text>
-                    <Text style={styles.metaText}>
+                    <Text style={[styles.emptyTitle, styles.centeredText]}>
+                      No transactions yet
+                    </Text>
+                    <Text style={[styles.metaText, styles.centeredText]}>
                       Tap + to record your first income or expense.
                     </Text>
                   </View>
@@ -405,6 +407,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     overline: {
       ...typography.overline,
+      flexShrink: 1,
       color: colors.textSecondary,
     },
     heroAmount: {
@@ -448,10 +451,12 @@ const createStyles = (colors: ThemeColors) =>
     spendMetric: {
       ...typography.metricMedium,
       fontSize: 24,
+      flexShrink: 0,
       color: colors.textPrimary,
     },
     spendCap: {
       ...typography.meta,
+      flexShrink: 1,
       color: colors.textSecondary,
     },
     spendFooter: {
@@ -462,7 +467,14 @@ const createStyles = (colors: ThemeColors) =>
     },
     metaText: {
       ...typography.caption,
+      flexShrink: 1,
       color: colors.textSecondary,
+    },
+    daysLeftText: {
+      flexShrink: 0,
+    },
+    centeredText: {
+      textAlign: 'center',
     },
     paceStrip: {
       flexDirection: 'row',
@@ -518,6 +530,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     txAmount: {
       ...typography.amount,
+      flexShrink: 0,
       color: colors.textPrimary,
     },
     incomeText: {

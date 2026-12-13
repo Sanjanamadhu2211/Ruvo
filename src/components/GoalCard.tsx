@@ -162,10 +162,12 @@ const createStyles = (colors: ThemeColors) =>
     },
     savedText: {
       ...typography.metricMedium,
+      flexShrink: 0,
       color: colors.textPrimary,
     },
     targetText: {
       ...typography.meta,
+      flexShrink: 1,
       color: colors.textSecondary,
     },
     barWrap: {

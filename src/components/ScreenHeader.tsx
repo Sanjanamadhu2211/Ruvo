@@ -58,6 +58,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     textContainer: {
       flex: 1,
+      minWidth: 0,
     },
     title: {
       ...typography.title,

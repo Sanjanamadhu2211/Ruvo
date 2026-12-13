@@ -100,7 +100,7 @@ export default function RecurringReviewBanner({
           color={colors.warning}
           backgroundColor={colors.subtleWarning}
         />
-        <View style={{ flex: 1 }}>
+        <View style={styles.info}>
           <Text style={styles.title}>
             {dueRecurring.length} recurring{' '}
             {dueRecurring.length === 1 ? 'bill' : 'bills'} due
@@ -165,12 +165,17 @@ const createStyles = (colors: ThemeColors) =>
     successText: {
       ...typography.bodyMedium,
       fontSize: 14,
+      flex: 1,
       color: colors.income,
     },
     topRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+    },
+    info: {
+      flex: 1,
+      minWidth: 0,
     },
     title: {
       ...typography.bodyMedium,
@@ -186,6 +191,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
+      flexShrink: 0,
     },
     ghostBtn: {
       ...touchTargetStyle,
