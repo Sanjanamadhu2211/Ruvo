@@ -164,6 +164,8 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
               <Text style={styles.summaryLabel}>Income</Text>
               <Text
                 style={[styles.summaryAmount, styles.incomeColor]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 accessible
                 accessibilityLabel={`Total income ${formatMinorUnits(analytics.totalIncomeMinor)}`}
               >
@@ -175,6 +177,8 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
               <Text style={styles.summaryLabel}>Expenses</Text>
               <Text
                 style={[styles.summaryAmount, styles.expenseColor]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 accessible
                 accessibilityLabel={`Total expenses ${formatMinorUnits(analytics.totalExpenseMinor)}`}
               >
@@ -188,6 +192,8 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
               <Text style={styles.statLabel}>Daily avg</Text>
               <Text
                 style={styles.statValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 accessible
                 accessibilityLabel={`Daily average spend ${formatMinorUnits(analytics.dailyAverageExpenseMinor)}`}
               >
@@ -242,7 +248,11 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
         <SurfaceCard style={styles.chartCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.cardTitle}>By category</Text>
-            <Text style={styles.cardTotal}>
+            <Text
+              style={styles.cardTotal}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
               {formatMinorUnits(analytics.totalExpenseMinor)}
             </Text>
           </View>
@@ -316,6 +326,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     summaryItem: {
       flex: 1,
+      minWidth: 0,
     },
     summaryDivider: {
       width: 1,
@@ -367,13 +378,16 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'baseline',
       justifyContent: 'space-between',
+      gap: spacing.sm,
     },
     cardTitle: {
       ...typography.section,
+      flexShrink: 0,
       color: colors.textPrimary,
     },
     cardTotal: {
       ...typography.amount,
+      flexShrink: 1,
       color: colors.textSecondary,
     },
     cardSubtitle: {

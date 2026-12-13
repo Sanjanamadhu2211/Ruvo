@@ -509,15 +509,17 @@ const createStyles = (colors: ThemeColors) =>
     },
     emptyCard: {
       gap: spacing.sm,
-      alignItems: 'flex-start',
+      alignItems: 'center',
     },
     emptyTitle: {
       ...typography.section,
       color: colors.textPrimary,
+      textAlign: 'center',
     },
     emptyText: {
       ...typography.body,
       color: colors.textSecondary,
+      textAlign: 'center',
     },
     sheetForm: {
       gap: spacing.md,
@@ -550,11 +552,13 @@ const createStyles = (colors: ThemeColors) =>
     },
     modalActions: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: spacing.sm,
       marginTop: spacing.xs,
     },
     flexBtn: {
-      flex: 1,
+      flexGrow: 1,
+      minWidth: 140,
     },
     primaryBtn: {
       ...touchTargetStyle,

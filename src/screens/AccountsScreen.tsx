@@ -421,7 +421,11 @@ export default function AccountsScreen() {
           <View style={styles.splitRow}>
             <View style={styles.splitCol}>
               <Text style={styles.metaText}>Assets</Text>
-              <Text style={styles.splitValue}>
+              <Text
+                style={styles.splitValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {formatMinorUnits(summary.grossAssets)}
               </Text>
             </View>
@@ -429,6 +433,8 @@ export default function AccountsScreen() {
             <View style={styles.splitCol}>
               <Text style={styles.metaText}>Liabilities</Text>
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 style={[
                   styles.splitValue,
                   summary.totalLiabilities !== 0 ? styles.expenseText : null,
@@ -531,6 +537,8 @@ export default function AccountsScreen() {
                         </View>
                         <View style={styles.accountRight}>
                           <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
                             style={[
                               styles.accountBalance,
                               balance < 0 ? styles.expenseText : null,
@@ -603,6 +611,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     overline: {
       ...typography.overline,
+      flexShrink: 0,
       color: colors.textSecondary,
     },
     metaText: {
@@ -618,6 +627,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     splitCol: {
       flex: 1,
+      minWidth: 0,
       gap: 2,
     },
     splitDivider: {
@@ -636,15 +646,17 @@ const createStyles = (colors: ThemeColors) =>
     },
     emptyCard: {
       gap: spacing.sm,
-      alignItems: 'flex-start',
+      alignItems: 'center',
     },
     emptyTitle: {
       ...typography.section,
       color: colors.textPrimary,
+      textAlign: 'center',
     },
     emptyText: {
       ...typography.body,
       color: colors.textSecondary,
+      textAlign: 'center',
     },
     emptyCta: {
       marginTop: spacing.xs,
@@ -690,6 +702,8 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
     },
     accountRight: {
+      flexShrink: 1,
+      minWidth: 0,
       alignItems: 'flex-end',
     },
     accountBalance: {
@@ -764,6 +778,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     switchLabel: {
       ...typography.body,
+      flexShrink: 1,
       color: colors.textPrimary,
     },
     advancedToggle: {
@@ -785,12 +800,14 @@ const createStyles = (colors: ThemeColors) =>
     },
     formActions: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: spacing.sm,
       marginTop: spacing.xs,
     },
     primaryBtn: {
       ...touchTargetStyle,
-      flex: 1,
+      flexGrow: 1,
+      minWidth: 140,
       minHeight: 50,
       borderRadius: radius.md,
       backgroundColor: colors.primary,

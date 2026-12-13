@@ -316,6 +316,8 @@ export default function RecurringTransactionsScreen({ navigation }: Props) {
                     </Text>
                   </View>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                     style={[
                       styles.amountText,
                       item.type === 'income' ? styles.incomeText : null,
@@ -705,15 +707,17 @@ const createStyles = (colors: ThemeColors) =>
     },
     emptyCard: {
       gap: spacing.sm,
-      alignItems: 'flex-start',
+      alignItems: 'center',
     },
     emptyTitle: {
       ...typography.section,
       color: colors.textPrimary,
+      textAlign: 'center',
     },
     emptySubtitle: {
       ...typography.body,
       color: colors.textSecondary,
+      textAlign: 'center',
     },
     list: {
       gap: spacing.md,
@@ -741,6 +745,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     amountText: {
       ...typography.amount,
+      flexShrink: 1,
       color: colors.textPrimary,
     },
     incomeText: {
@@ -748,11 +753,14 @@ const createStyles = (colors: ThemeColors) =>
     },
     statusRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: spacing.sm,
     },
     cardActionsRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: spacing.sm,
       paddingTop: spacing.md,
@@ -761,7 +769,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     cardBtn: {
       ...touchTargetStyle,
-      flex: 1,
+      flexGrow: 1,
+      minWidth: 96,
       borderRadius: radius.md,
       justifyContent: 'center',
       alignItems: 'center',
@@ -971,11 +980,13 @@ const createStyles = (colors: ThemeColors) =>
     },
     modalActionsRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: spacing.sm,
       marginTop: spacing.xs,
     },
     flexBtn: {
       flex: 1,
+      minWidth: 140,
     },
     primaryBtn: {
       ...touchTargetStyle,

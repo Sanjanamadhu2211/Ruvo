@@ -350,6 +350,7 @@ export default function BudgetsScreen() {
                 <>
                   <View style={styles.heroMetricRow}>
                     <AmountText
+                      style={styles.heroMetricAmount}
                       amountMinor={Math.abs(overallProgress.remainingMinor)}
                     />
                     <Text style={styles.heroMetricSub}>
@@ -386,7 +387,7 @@ export default function BudgetsScreen() {
                     <Text style={styles.safeStripText}>
                       {formatMinorUnits(horizon.safePerDayMinor)}/day safe spend
                     </Text>
-                    <Text style={styles.metaText}>
+                    <Text style={[styles.metaText, styles.safeStripDays]}>
                       {horizon.daysLeft}d left
                     </Text>
                   </View>
@@ -433,7 +434,7 @@ export default function BudgetsScreen() {
               <SurfaceCard padded={false}>
                 {activeCategoryEntries.length === 0 ? (
                   <View style={styles.emptyCategoryBox}>
-                    <Text style={styles.metaText}>
+                    <Text style={[styles.metaText, styles.centeredText]}>
                       {expenseCategories.length === 0
                         ? 'Add an expense category first to set category limits.'
                         : 'No category limits set yet.'}
@@ -656,12 +657,16 @@ const createStyles = (colors: ThemeColors) =>
     },
     overline: {
       ...typography.overline,
+      flexShrink: 0,
       color: colors.textSecondary,
     },
     heroActions: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
+      justifyContent: 'flex-end',
       gap: spacing.xs,
+      flexShrink: 1,
     },
     editPillBtn: {
       ...touchTargetStyle,
@@ -682,9 +687,16 @@ const createStyles = (colors: ThemeColors) =>
       gap: spacing.xs + 2,
       marginTop: spacing.xs,
     },
+    heroMetricAmount: {
+      flexShrink: 1,
+    },
     heroMetricSub: {
       ...typography.meta,
+      flexShrink: 0,
       color: colors.textSecondary,
+    },
+    centeredText: {
+      textAlign: 'center',
     },
     metaText: {
       ...typography.caption,
@@ -708,14 +720,20 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: 'Inter-600',
       color: colors.textPrimary,
       flex: 1,
+      minWidth: 0,
+    },
+    safeStripDays: {
+      flexShrink: 0,
     },
     emptyOverall: {
       marginTop: spacing.sm,
       gap: spacing.md,
+      alignItems: 'center',
     },
     emptyOverallText: {
       ...typography.body,
       color: colors.textSecondary,
+      textAlign: 'center',
     },
     primaryCta: {
       ...touchTargetStyle,
@@ -734,7 +752,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     emptyCategoryBox: {
       padding: spacing.lg,
-      alignItems: 'flex-start',
+      alignItems: 'center',
       gap: spacing.md,
     },
     secondaryBtn: {
@@ -778,6 +796,7 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
     },
     categoryRight: {
+      flexShrink: 0,
       alignItems: 'flex-end',
     },
     percentText: {

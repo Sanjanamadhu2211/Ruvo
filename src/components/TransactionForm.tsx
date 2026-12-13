@@ -614,6 +614,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     dateRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: spacing.sm,
       marginTop: spacing.sm,
@@ -643,6 +644,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     dateInput: {
       flex: 1,
+      minWidth: 140,
       minHeight: 48,
       borderWidth: 1,
       borderColor: colors.borderControl,

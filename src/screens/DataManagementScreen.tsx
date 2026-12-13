@@ -462,6 +462,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     overline: {
       ...typography.overline,
+      flexShrink: 0,
       color: colors.textSecondary,
     },
     statsGrid: {
@@ -470,6 +471,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     statBox: {
       flex: 1,
+      minWidth: 0,
       backgroundColor: colors.surfaceElevated,
       padding: spacing.md,
       borderRadius: radius.md,
@@ -484,11 +486,13 @@ const createStyles = (colors: ThemeColors) =>
       ...typography.caption,
       fontFamily: 'Inter-600',
       color: colors.textPrimary,
+      textAlign: 'center',
     },
     statDetail: {
       ...typography.caption,
       fontSize: 11,
       color: colors.textSecondary,
+      textAlign: 'center',
     },
     syncFooter: {
       paddingTop: spacing.sm,

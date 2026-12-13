@@ -207,6 +207,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     themeRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       backgroundColor: colors.surfaceElevated,
       borderRadius: radius.md,
       padding: 4,
@@ -214,7 +215,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     themeOption: {
       ...touchTargetStyle,
-      flex: 1,
+      flexGrow: 1,
+      minWidth: 96,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: radius.sm + 2,
@@ -273,6 +275,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     infoLabel: {
       ...typography.body,
+      flexShrink: 0,
       color: colors.textSecondary,
     },
     infoValue: {

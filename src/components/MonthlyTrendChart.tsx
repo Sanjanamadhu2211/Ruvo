@@ -276,5 +276,6 @@ const createStyles = (colors: ThemeColors) =>
     emptyText: {
       ...typography.body,
       color: colors.textSecondary,
+      textAlign: 'center',
     },
   });

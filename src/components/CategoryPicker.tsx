@@ -238,6 +238,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     option: {
       ...touchTargetStyle,
+      maxWidth: '100%',
       flexDirection: 'row',
       gap: 6,
       paddingHorizontal: spacing.md,
@@ -257,6 +258,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 13,
       fontFamily: 'Inter-600',
       color: colors.textPrimary,
+      flexShrink: 1,
     },
     optionTextSelected: {
       color: colors.onPrimary,

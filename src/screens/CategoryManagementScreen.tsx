@@ -629,8 +629,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     actionsRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'flex-end',
       alignItems: 'center',
       gap: spacing.xs,
+      flexShrink: 1,
     },
     actionTextBtn: {
       ...touchTargetStyle,
@@ -724,10 +727,12 @@ const createStyles = (colors: ThemeColors) =>
     },
     modalActionsRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: spacing.sm,
     },
     flexBtn: {
-      flex: 1,
+      flexGrow: 1,
+      minWidth: 140,
     },
     primaryBtn: {
       ...touchTargetStyle,

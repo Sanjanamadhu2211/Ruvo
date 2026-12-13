@@ -109,7 +109,11 @@ export default function CategoryBreakdownChart({
 
               <View style={styles.categoryRight}>
                 <Text style={styles.percentageText}>{item.percentage}%</Text>
-                <Text style={styles.amountText}>
+                <Text
+                  style={styles.amountText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   {formatMinorUnits(item.amountMinor)}
                 </Text>
               </View>
@@ -153,6 +157,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       flex: 1,
+      minWidth: 0,
       marginRight: spacing.sm,
       gap: spacing.sm,
     },
@@ -169,6 +174,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     categoryRight: {
       flexDirection: 'row',
+      flexShrink: 1,
+      minWidth: 0,
       alignItems: 'center',
       gap: spacing.md,
     },
@@ -182,6 +189,7 @@ const createStyles = (colors: ThemeColors) =>
     amountText: {
       ...typography.amount,
       fontSize: 14,
+      flexShrink: 1,
       color: colors.textPrimary,
       minWidth: 78,
       textAlign: 'right',

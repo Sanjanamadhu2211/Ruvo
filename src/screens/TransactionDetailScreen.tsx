@@ -134,6 +134,8 @@ export default function TransactionDetailScreen({
               {transaction.description || category?.name || 'Transaction'}
             </Text>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={[
                 styles.heroAmount,
                 transaction.type === 'income' ? styles.incomeText : null,
@@ -255,6 +257,7 @@ const createStyles = (colors: ThemeColors) =>
     emptyText: {
       ...typography.body,
       color: colors.textSecondary,
+      textAlign: 'center',
     },
     heroCard: {
       alignItems: 'center',
@@ -294,6 +297,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     detailLabel: {
       ...typography.meta,
+      flexShrink: 0,
       color: colors.textSecondary,
     },
     detailValue: {

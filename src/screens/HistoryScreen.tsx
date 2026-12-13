@@ -381,7 +381,11 @@ export default function HistoryScreen() {
       >
         <View style={styles.summaryStripLeft}>
           <Text style={styles.summaryStripLabel}>{monthShort} spent</Text>
-          <Text style={styles.summaryStripAmount}>
+          <Text
+            style={styles.summaryStripAmount}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {formatMinorUnits(monthOutflow)}
           </Text>
           {change !== null ? (
@@ -644,6 +648,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     summaryStripRight: {
       flexDirection: 'row',
+      flexShrink: 0,
       alignItems: 'center',
       gap: 2,
     },

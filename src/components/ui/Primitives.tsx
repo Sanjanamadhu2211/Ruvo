@@ -311,7 +311,11 @@ export function AmountText({
   const { colors } = useTheme();
   const { whole, fraction } = formatCurrencyParts(amountMinor);
   return (
-    <Text style={[typography.metric, { color: colors.textPrimary }, style]}>
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      style={[typography.metric, { color: colors.textPrimary }, style]}
+    >
       {prefix}
       {whole}
       <Text
