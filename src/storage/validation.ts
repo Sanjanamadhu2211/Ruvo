@@ -12,6 +12,7 @@ import {
 } from './types';
 
 export const MAX_AMOUNT_MINOR_UNITS = Number.MAX_SAFE_INTEGER;
+export const MAX_KIND_LABEL_LENGTH = 30;
 export const MAX_RECURRING_INTERVAL_COUNT = 999;
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

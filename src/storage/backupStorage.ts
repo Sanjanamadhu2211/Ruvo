@@ -257,7 +257,7 @@ export async function restoreBackupData(
       ]
     );
 
-    await insertInChunks(tx, `INSERT INTO accounts (${ACCOUNT_COLUMNS})`, `(${Array(17).fill('?').join(', ')})`, 17, accounts, accountValues);
+    await insertInChunks(tx, `INSERT INTO accounts (${ACCOUNT_COLUMNS})`, `(${Array(18).fill('?').join(', ')})`, 18, accounts, accountValues);
 
     await insertInChunks(
       tx,

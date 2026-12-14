@@ -2,19 +2,19 @@ import { createInitGuard } from './initGuard';
 import { initializeSchema } from './schema';
 import { withAtomicTransaction } from './transaction';
 import { createSyncStorage } from './syncStorage';
-import { isValidCalendarDate, MAX_AMOUNT_MINOR_UNITS } from './validation';
+import { isValidCalendarDate, MAX_AMOUNT_MINOR_UNITS, MAX_KIND_LABEL_LENGTH } from './validation';
 import type { Account, AccountStorage, NewAccountInput, SQLiteDatabaseLike, SQLiteValue } from './types';
 
-export const ACCOUNT_COLUMNS = 'id, name, institution, kind, opening_balance_minor, opening_date, credit_limit_minor, due_date, auto_debit, masked_number, subtitle, institution_initials, institution_color, sort_order, last_synced_at, created_at, updated_at';
+export const ACCOUNT_COLUMNS = 'id, name, institution, kind, kind_label, opening_balance_minor, opening_date, credit_limit_minor, due_date, auto_debit, masked_number, subtitle, institution_initials, institution_color, sort_order, last_synced_at, created_at, updated_at';
 export interface AccountRow {
-  id: number; name: string; institution: string; kind: Account['kind'];
+  id: number; name: string; institution: string; kind: Account['kind']; kind_label: string | null;
   opening_balance_minor: number; opening_date: string; credit_limit_minor: number | null;
   due_date: string | null; auto_debit: number | null; masked_number: string | null;
   subtitle: string | null; institution_initials: string | null; institution_color: string | null;
   sort_order: number; last_synced_at: number | null; created_at: number; updated_at: number;
 }
 export function rowToAccount(r: AccountRow): Account {
-  return { id: r.id, name: r.name, institution: r.institution, kind: r.kind,
+  return { id: r.id, name: r.name, institution: r.institution, kind: r.kind, kindLabel: r.kind_label,
     openingBalanceMinor: r.opening_balance_minor, openingDate: r.opening_date,
     creditLimitMinor: r.credit_limit_minor, dueDate: r.due_date,
     autoDebit: r.auto_debit == null ? null : r.auto_debit === 1,
@@ -23,7 +23,7 @@ export function rowToAccount(r: AccountRow): Account {
     createdAt: r.created_at, updatedAt: r.updated_at };
 }
 export function accountValues(a: Account): SQLiteValue[] {
-  return [a.id, a.name, a.institution, a.kind, a.openingBalanceMinor, a.openingDate,
+  return [a.id, a.name, a.institution, a.kind, a.kindLabel, a.openingBalanceMinor, a.openingDate,
     a.creditLimitMinor, a.dueDate, a.autoDebit == null ? null : a.autoDebit ? 1 : 0,
     a.maskedNumber, a.subtitle, a.institutionInitials, a.institutionColor,
     a.sortOrder, a.lastSyncedAt, a.createdAt, a.updatedAt];
@@ -32,6 +32,7 @@ export function normalizeAccount(input: NewAccountInput): Omit<Account, 'id' | '
   if (!input || typeof input.name !== 'string' || !input.name.trim()) throw new Error('Account name is required.');
   if (typeof input.institution !== 'string') throw new Error('Account institution must be a string.');
   if (!['liquid', 'investment', 'credit', 'cash', 'reserve'].includes(input.kind)) throw new Error('Invalid account kind.');
+  if (input.kindLabel != null && (typeof input.kindLabel !== 'string' || !input.kindLabel.trim() || input.kindLabel.trim().length > MAX_KIND_LABEL_LENGTH)) throw new Error('Invalid account type name.');
   if (!Number.isSafeInteger(input.openingBalanceMinor) || Math.abs(input.openingBalanceMinor) > MAX_AMOUNT_MINOR_UNITS) throw new Error('Invalid opening balance.');
   if (typeof input.openingDate !== 'string' || !isValidCalendarDate(input.openingDate)) throw new Error('Invalid opening date.');
   if (input.creditLimitMinor != null && (!Number.isSafeInteger(input.creditLimitMinor) || input.creditLimitMinor < 0 || input.creditLimitMinor > MAX_AMOUNT_MINOR_UNITS)) throw new Error('Invalid credit limit.');
@@ -43,6 +44,7 @@ export function normalizeAccount(input: NewAccountInput): Omit<Account, 'id' | '
   if (input.sortOrder != null && !Number.isSafeInteger(input.sortOrder)) throw new Error('Invalid sort order.');
   if (input.lastSyncedAt != null && (!Number.isSafeInteger(input.lastSyncedAt) || input.lastSyncedAt < 0)) throw new Error('Invalid sync timestamp.');
   return { name: input.name.trim(), institution: input.institution.trim(), kind: input.kind,
+    kindLabel: input.kindLabel?.trim() ?? null,
     openingBalanceMinor: input.openingBalanceMinor, openingDate: input.openingDate,
     creditLimitMinor: input.creditLimitMinor ?? null, dueDate: input.dueDate ?? null,
     autoDebit: input.autoDebit ?? null, maskedNumber: input.maskedNumber ?? null,
@@ -51,7 +53,7 @@ export function normalizeAccount(input: NewAccountInput): Omit<Account, 'id' | '
     lastSyncedAt: input.lastSyncedAt ?? null };
 }
 export async function writeAccount(db: SQLiteDatabaseLike, account: Account): Promise<void> {
-  await db.runAsync(`INSERT OR REPLACE INTO accounts (${ACCOUNT_COLUMNS}) VALUES (${Array(17).fill('?').join(', ')});`, ...accountValues(account));
+  await db.runAsync(`INSERT OR REPLACE INTO accounts (${ACCOUNT_COLUMNS}) VALUES (${Array(18).fill('?').join(', ')});`, ...accountValues(account));
 }
 export function createAccountStorage(db: SQLiteDatabaseLike): AccountStorage {
   const init = createInitGuard(() => initializeSchema(db));

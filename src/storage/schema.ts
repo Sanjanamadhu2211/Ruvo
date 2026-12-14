@@ -1,7 +1,7 @@
 import { withAtomicTransaction } from './transaction';
 import { SQLiteDatabaseLike, TransactionType } from './types';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Built-in categories seeded on fresh installs and during the v1 -> v2 migration. */
 export const BUILTIN_CATEGORIES: ReadonlyArray<{ type: TransactionType; name: string }> = [
@@ -143,11 +143,22 @@ export const CREATE_ACCOUNTS_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS accounts (
  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, institution TEXT NOT NULL,
  kind TEXT NOT NULL CHECK (kind IN ('liquid','investment','credit','cash','reserve')),
+ kind_label TEXT CHECK (kind_label IS NULL OR length(kind_label) BETWEEN 1 AND 30),
  opening_balance_minor INTEGER NOT NULL, opening_date TEXT NOT NULL,
  credit_limit_minor INTEGER, due_date TEXT, auto_debit INTEGER, masked_number TEXT,
  subtitle TEXT, institution_initials TEXT, institution_color TEXT, sort_order INTEGER NOT NULL,
  last_synced_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );`;
+
+async function migrateV6ToV7(db: SQLiteDatabaseLike): Promise<void> {
+  const accountCols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(accounts);');
+  if (!accountCols.some((c) => c.name === 'kind_label')) {
+    await db.execAsync(
+      'ALTER TABLE accounts ADD COLUMN kind_label TEXT CHECK (kind_label IS NULL OR length(kind_label) BETWEEN 1 AND 30);'
+    );
+  }
+  await db.execAsync('PRAGMA user_version = 7;');
+}
 
 async function migrateV5ToV6(db: SQLiteDatabaseLike): Promise<void> {
   const recurringCols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(recurring_transactions);');
@@ -343,6 +354,9 @@ export async function initializeSchema(db: SQLiteDatabaseLike): Promise<void> {
       }
       if (currentVersion < 6) {
         await migrateV5ToV6(tx);
+      }
+      if (currentVersion < 7) {
+        await migrateV6ToV7(tx);
       }
     }
     for (const statement of V4_INDEXES_SQL) await tx.execAsync(statement);

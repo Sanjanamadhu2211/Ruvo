@@ -268,6 +268,8 @@ export interface Account {
   name: string;
   institution: string;
   kind: AccountKind;
+  /** Custom type name shown in place of the built-in kind; null for built-in types. */
+  kindLabel: string | null;
   openingBalanceMinor: number;
   openingDate: string;
   creditLimitMinor: number | null;

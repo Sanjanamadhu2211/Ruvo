@@ -24,12 +24,17 @@ import {
   TopBar,
   TopBarIconButton,
 } from '../components/ui/Primitives';
-import { accountFormInput, type AccountFormValues } from '../lib/accountForm';
+import {
+  ACCOUNT_KINDS,
+  accountFormInput,
+  customKindLabels,
+  type AccountFormValues,
+} from '../lib/accountForm';
 import { todayISO } from '../lib/dates';
 import { amountMinorToInput, formatMinorUnits } from '../lib/money';
 import type { RootStackParamList } from '../navigation/types';
 import { useTransactions } from '../state/TransactionsContext';
-import type { Account, AccountKind } from '../storage/types';
+import type { Account } from '../storage/types';
 import { responsivePageContentStyle, touchTargetStyle } from '../theme/layout';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import {
@@ -39,19 +44,12 @@ import {
   typography,
 } from '../theme/theme';
 
-const KINDS: AccountKind[] = [
-  'liquid',
-  'investment',
-  'credit',
-  'cash',
-  'reserve',
-];
-
 function initialForm(account?: Account): AccountFormValues {
   return {
     name: account?.name ?? '',
     institution: account?.institution ?? '',
     kind: account?.kind ?? 'liquid',
+    kindLabel: account?.kindLabel ?? null,
     openingBalance: account
       ? amountMinorToInput(account.openingBalanceMinor)
       : '0',
@@ -61,7 +59,6 @@ function initialForm(account?: Account): AccountFormValues {
         ? amountMinorToInput(account.creditLimitMinor)
         : '',
     dueDate: account?.dueDate ?? '',
-    maskedNumber: account?.maskedNumber ?? '',
     subtitle: account?.subtitle ?? '',
     autoDebit: account?.autoDebit ?? false,
   };
@@ -76,11 +73,10 @@ function AccountFormSheet({
 }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { addAccount, updateAccount, deleteAccount } = useTransactions();
+  const { accounts, addAccount, updateAccount, deleteAccount } = useTransactions();
   const [form, setForm] = useState(() => initialForm(account));
-  const [showAdvanced, setShowAdvanced] = useState(
-    Boolean(account?.maskedNumber || account?.subtitle)
-  );
+  const [showAdvanced, setShowAdvanced] = useState(Boolean(account?.subtitle));
+  const customLabels = customKindLabels(accounts);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -91,7 +87,7 @@ function AccountFormSheet({
   const save = async () => {
     if (busyRef.current) return;
     try {
-      const input = accountFormInput(form);
+      const input = accountFormInput(form, customLabels, account?.kindLabel ?? null);
       busyRef.current = true;
       setBusy(true);
       setError('');
@@ -156,6 +152,36 @@ function AccountFormSheet({
     </View>
   );
 
+  const renderKindChip = (
+    label: string,
+    selected: boolean,
+    onPress: () => void,
+    accessibilityLabel = label
+  ) => (
+    <Pressable
+      key={label}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={accessibilityLabel}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.kindChip,
+        selected ? styles.kindChipSelected : null,
+        pressed ? styles.pressed : null,
+      ]}
+    >
+      <Text
+        style={[
+          styles.kindChipText,
+          selected ? styles.kindChipTextSelected : null,
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+
   return (
     <BottomSheetModal
       visible
@@ -174,35 +200,59 @@ function AccountFormSheet({
             accessibilityLabel="Account kind"
             style={styles.kindRow}
           >
-            {KINDS.map((kind) => {
-              const selected = form.kind === kind;
-              return (
-                <Pressable
-                  key={kind}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={kind}
-                  disabled={busy}
-                  onPress={() => set('kind', kind)}
-                  style={({ pressed }) => [
-                    styles.kindChip,
-                    selected ? styles.kindChipSelected : null,
-                    pressed ? styles.pressed : null,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.kindChipText,
-                      selected ? styles.kindChipTextSelected : null,
-                    ]}
-                  >
-                    {kind}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {ACCOUNT_KINDS.map((kind) =>
+              renderKindChip(kind, form.kindLabel === null && form.kind === kind, () =>
+                setForm((old) => ({ ...old, kind, kindLabel: null }))
+              )
+            )}
+            {customLabels.map((label) =>
+              renderKindChip(label, form.kindLabel === label, () =>
+                setForm((old) => ({
+                  ...old,
+                  kindLabel: label,
+                  kind: accounts.find((a) => a.kindLabel === label)?.kind ?? old.kind,
+                }))
+              )
+            )}
+            {renderKindChip(
+              '+',
+              form.kindLabel !== null && !customLabels.includes(form.kindLabel),
+              () => setForm((old) => ({ ...old, kindLabel: '' })),
+              'Add a custom account type'
+            )}
           </View>
         </View>
+
+        {form.kindLabel !== null ? (
+          <>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Type name</Text>
+              <TextInput
+                accessibilityLabel="Type name"
+                value={form.kindLabel}
+                onChangeText={(value) =>
+                  setForm((old) => ({ ...old, kindLabel: value }))
+                }
+                editable={!busy}
+                placeholder="e.g. Travel card"
+                placeholderTextColor={colors.textSecondary}
+                style={styles.input}
+              />
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Counts as</Text>
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Counts as"
+                style={styles.kindRow}
+              >
+                {ACCOUNT_KINDS.map((kind) =>
+                  renderKindChip(kind, form.kind === kind, () => set('kind', kind))
+                )}
+              </View>
+            </View>
+          </>
+        ) : null}
 
         {renderField(
           'Opening balance (₹ · use - for debt)',
@@ -257,7 +307,6 @@ function AccountFormSheet({
         {showAdvanced ? (
           <>
             {renderField('Opening date', 'openingDate', 'YYYY-MM-DD')}
-            {renderField('Last 4 digits (optional)', 'maskedNumber', '4242')}
             {renderField('Note / subtitle (optional)', 'subtitle', 'Primary salary account')}
           </>
         ) : null}
@@ -499,7 +548,7 @@ export default function AccountsScreen() {
                   ).toUpperCase();
                   const subtitle = [
                     account.subtitle || account.institution,
-                    account.maskedNumber ? `••${account.maskedNumber}` : null,
+                    account.kindLabel,
                   ]
                     .filter(Boolean)
                     .join(' · ');

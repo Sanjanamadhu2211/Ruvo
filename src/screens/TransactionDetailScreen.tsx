@@ -168,9 +168,7 @@ export default function TransactionDetailScreen({
             <View style={[styles.detailRow, styles.rowDivider]}>
               <Text style={styles.detailLabel}>Account</Text>
               <Text style={styles.detailValue}>
-                {account
-                  ? `${account.name}${account.maskedNumber ? ` · ••${account.maskedNumber}` : ''}`
-                  : 'Unlinked'}
+                {account ? account.name : 'Unlinked'}
               </Text>
             </View>
             {tags.length > 0 ? (

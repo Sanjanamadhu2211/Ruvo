@@ -7,6 +7,7 @@ import {
 import { withAtomicTransaction } from './transaction';
 import {
   Account,
+  AccountKind,
   BudgetRecord,
   Category,
   FinancialGoal,
@@ -30,6 +31,11 @@ const FREQUENCIES: ReadonlyArray<RecurringFrequency> = ['daily', 'weekly', 'mont
 export function resolveIntervalCount(incoming: number | null | undefined, local: number | undefined): number {
   if (incoming !== undefined) return incoming ?? 1;
   return local ?? 1;
+}
+
+/** An older peer sends no kindLabel. Keep the local custom name unless the built-in kind changed. */
+export function keptKindLabel(kind: AccountKind, local: { kind: AccountKind; kindLabel: string | null } | null): string | null {
+  return local?.kind === kind ? local.kindLabel : null;
 }
 
 /** Entity types in deletion order: dependents before the categories they point at. */
@@ -403,7 +409,11 @@ async function applyAccount(db: SQLiteDatabaseLike, storage: SyncStorage, cache:
   if (!isPositiveInt(account.id) || !Number.isSafeInteger(account.id) || !isPositiveInt(account.createdAt) || !isPositiveInt(account.updatedAt) || !Number.isSafeInteger(account.createdAt) || !Number.isSafeInteger(account.updatedAt)) { counts.skipped++; return; }
   const local = cache.accounts.get(account.id);
   if ((local !== undefined && local >= account.updatedAt) || isBlockedByTombstone(cache, 'account', account.id, account.updatedAt)) { counts.skipped++; return; }
-  await writeAccount(db, { ...normalized, id: account.id, createdAt: account.createdAt, updatedAt: account.updatedAt });
+  const localKind = account.kindLabel === undefined
+    ? await db.getFirstAsync<{ kind: AccountKind; kindLabel: string | null }>('SELECT kind, kind_label AS kindLabel FROM accounts WHERE id = ?;', account.id)
+    : null;
+  const kindLabel = account.kindLabel === undefined ? keptKindLabel(normalized.kind, localKind) : normalized.kindLabel;
+  await writeAccount(db, { ...normalized, kindLabel, id: account.id, createdAt: account.createdAt, updatedAt: account.updatedAt });
   cache.accounts.set(account.id, account.updatedAt);
   if (local === undefined) counts.inserted++; else counts.updated++;
   await resurrectIfNewer(storage, cache, 'account', account.id, account.updatedAt);
