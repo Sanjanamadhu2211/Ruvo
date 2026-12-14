@@ -11,6 +11,7 @@ import {
   calculateMonthAnalytics,
   calculateMultiMonthTrends,
   getMonthScope,
+  indexTransactionsByMonth,
   shiftMonth,
   type MonthScope,
 } from '../lib/analytics';
@@ -49,25 +50,19 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
     () => new Map(categories.map((category) => [category.id, category])),
     [categories]
   );
+  const monthIndex = useMemo(() => indexTransactionsByMonth(transactions), [transactions]);
   const analytics = useMemo(
-    () =>
-      calculateMonthAnalytics(
-        transactions,
-        categories,
-        scope,
-        new Date(),
-        categoryMap
-      ),
-    [transactions, categories, scope, categoryMap, todayKey]
+    () => calculateMonthAnalytics(monthIndex, categoryMap, scope, new Date()),
+    [monthIndex, categoryMap, scope, todayKey]
   );
   const trends = useMemo(
     () =>
       calculateMultiMonthTrends(
-        transactions,
+        monthIndex,
         6,
         new Date(scope.year, scope.month - 1, 1)
       ),
-    [transactions, scope]
+    [monthIndex, scope]
   );
 
   const isCurrentMonth =
