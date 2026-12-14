@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DateField } from '../components/DateField';
 import { Icon } from '../components/Icon';
 import {
   AmountText,
@@ -306,7 +307,13 @@ function AccountFormSheet({
 
         {showAdvanced ? (
           <>
-            {renderField('Opening date', 'openingDate', 'YYYY-MM-DD')}
+            <DateField
+              label="Opening date"
+              accessibilityLabel="Opening date"
+              value={form.openingDate}
+              onChange={(value) => set('openingDate', value)}
+              disabled={busy}
+            />
             {renderField('Note / subtitle (optional)', 'subtitle', 'Primary salary account')}
           </>
         ) : null}
