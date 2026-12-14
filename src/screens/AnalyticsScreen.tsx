@@ -6,12 +6,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CategoryBreakdownChart from '../components/CategoryBreakdownChart';
 import { Icon } from '../components/Icon';
 import MonthlyTrendChart from '../components/MonthlyTrendChart';
-import { SurfaceCard, TopBar } from '../components/ui/Primitives';
+import {
+  SurfaceCard,
+  TopBar,
+  TopBarIconButton,
+} from '../components/ui/Primitives';
 import {
   calculateMonthAnalytics,
   calculateMultiMonthTrends,
+  formatNetCashFlow,
   getMonthScope,
+  hasCategoryData,
   indexTransactionsByMonth,
+  isCurrentMonth,
   shiftMonth,
   type MonthScope,
 } from '../lib/analytics';
@@ -65,8 +72,7 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
     [monthIndex, scope]
   );
 
-  const isCurrentMonth =
-    scope.year === currentScope.year && scope.month === currentScope.month;
+  const onCurrentMonth = isCurrentMonth(scope);
 
   return (
     <View style={styles.screen}>
@@ -77,6 +83,15 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
           title="Analytics"
           onBack={() => navigation.goBack()}
           backLabel="Back to previous screen"
+          right={
+            onCurrentMonth ? null : (
+              <TopBarIconButton
+                icon="calendar_today"
+                label="Jump to current month"
+                onPress={() => setScope(currentScope)}
+              />
+            )
+          }
         />
       </View>
 
@@ -92,6 +107,19 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.netBlock}>
+          <Text style={styles.overline}>NET CASH FLOW</Text>
+          <Text
+            style={styles.netAmount}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            accessible
+            accessibilityLabel={`Net cash flow ${formatNetCashFlow(analytics.netBalanceMinor)}`}
+          >
+            {formatNetCashFlow(analytics.netBalanceMinor)}
+          </Text>
+        </View>
+
         {/* Month Switcher */}
         <SurfaceCard style={styles.monthNavCard} padded={false}>
           <Pressable
@@ -110,43 +138,29 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
 
           <View style={styles.monthCenter}>
             <Text style={styles.monthLabel}>{scope.label}</Text>
-            {!isCurrentMonth ? (
-              <Pressable
-                onPress={() => setScope(currentScope)}
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel="Jump to current month"
-                style={({ pressed }) => [
-                  styles.todayPill,
-                  pressed ? styles.pressed : null,
-                ]}
-              >
-                <Text style={styles.todayPillText}>Back to today</Text>
-              </Pressable>
-            ) : null}
           </View>
 
           <Pressable
             onPress={() => setScope((prev) => shiftMonth(prev, 1))}
-            disabled={isCurrentMonth}
+            disabled={onCurrentMonth}
             accessible
             accessibilityRole="button"
             accessibilityLabel="Next month"
             accessibilityHint={
-              isCurrentMonth
+              onCurrentMonth
                 ? 'Disabled, currently on latest month'
                 : 'Navigates to the next calendar month'
             }
             style={({ pressed }) => [
               styles.navButton,
-              isCurrentMonth && styles.navDisabled,
-              pressed && !isCurrentMonth ? styles.pressed : null,
+              onCurrentMonth && styles.navDisabled,
+              pressed && !onCurrentMonth ? styles.pressed : null,
             ]}
           >
             <Icon
               name="arrow_forward"
               size={20}
-              color={isCurrentMonth ? colors.textSecondary : colors.textPrimary}
+              color={onCurrentMonth ? colors.textSecondary : colors.textPrimary}
             />
           </Pressable>
         </SurfaceCard>
@@ -226,9 +240,6 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
         {/* 6-Month Trend */}
         <SurfaceCard style={styles.chartCard}>
           <Text style={styles.cardTitle}>6-month trend</Text>
-          <Text style={styles.cardSubtitle}>
-            Tap any month to inspect its cash flow.
-          </Text>
           <MonthlyTrendChart
             trends={trends}
             selectedMonth={scope.month}
@@ -243,13 +254,15 @@ export default function AnalyticsScreen({ navigation, route }: Props) {
         <SurfaceCard style={styles.chartCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.cardTitle}>By category</Text>
-            <Text
-              style={styles.cardTotal}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatMinorUnits(analytics.totalExpenseMinor)}
-            </Text>
+            {hasCategoryData(analytics.categoryBreakdown) ? (
+              <Text
+                style={styles.cardTotal}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatMinorUnits(analytics.totalExpenseMinor)}
+              </Text>
+            ) : null}
           </View>
           <CategoryBreakdownChart
             breakdown={analytics.categoryBreakdown}
@@ -300,15 +313,14 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 16,
       color: colors.textPrimary,
     },
-    todayPill: {
-      ...touchTargetStyle,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
+    netBlock: {
+      alignItems: 'center',
     },
-    todayPillText: {
-      ...typography.caption,
-      fontFamily: 'Inter-600',
-      color: colors.primary,
+    netAmount: {
+      ...typography.metric,
+      color: colors.textPrimary,
+      alignSelf: 'stretch',
+      textAlign: 'center',
     },
     overline: {
       ...typography.overline,
@@ -383,10 +395,6 @@ const createStyles = (colors: ThemeColors) =>
     cardTotal: {
       ...typography.amount,
       flexShrink: 1,
-      color: colors.textSecondary,
-    },
-    cardSubtitle: {
-      ...typography.caption,
       color: colors.textSecondary,
     },
     pressed: {

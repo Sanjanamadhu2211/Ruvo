@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { MonthlyTrendDataPoint } from '../lib/analytics';
+import { hasTrendData, type MonthlyTrendDataPoint } from '../lib/analytics';
 import { formatMinorUnits } from '../lib/money';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import {
@@ -22,7 +22,6 @@ const BAR_MAX_HEIGHT = 100;
 export interface TrendScale {
   maxMinor: number;
   label: string;
-  isEmpty: boolean;
 }
 
 export function getTrendScale(trends: MonthlyTrendDataPoint[]): TrendScale {
@@ -33,11 +32,7 @@ export function getTrendScale(trends: MonthlyTrendDataPoint[]): TrendScale {
   );
 
   if (peak <= 0) {
-    return {
-      maxMinor: 0,
-      label: 'No income or expenses in the last 6 months',
-      isEmpty: true,
-    };
+    return { maxMinor: 0, label: '' };
   }
 
   const magnitude = 10 ** Math.floor(Math.log10(peak));
@@ -49,7 +44,6 @@ export function getTrendScale(trends: MonthlyTrendDataPoint[]): TrendScale {
   return {
     maxMinor,
     label: `Scale: ${formatMinorUnits(0)} – ${formatMinorUnits(maxMinor)}`,
-    isEmpty: false,
   };
 }
 
@@ -93,37 +87,34 @@ export default function MonthlyTrendChart({
     );
   }
 
+  const hasData = hasTrendData(trends);
   const scale = getTrendScale(trends);
 
   return (
     <View style={styles.container}>
-      <View style={styles.topRow}>
-        {scale.isEmpty ? (
+      {hasData ? (
+        <View style={styles.topRow}>
           <Text style={styles.scaleText} accessibilityRole="text">
             {scale.label}
           </Text>
-        ) : (
-          <Text style={styles.scaleText} accessibilityRole="text">
-            {scale.label}
-          </Text>
-        )}
-        <View style={styles.legend}>
-          <View style={styles.legendItem}>
-            <View
-              style={[styles.legendDot, { backgroundColor: colors.income }]}
-            />
-            <Text style={styles.legendText}>In</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View
-              style={[styles.legendDot, { backgroundColor: colors.expense }]}
-            />
-            <Text style={styles.legendText}>Out</Text>
+          <View style={styles.legend}>
+            <View style={styles.legendItem}>
+              <View
+                style={[styles.legendDot, { backgroundColor: colors.income }]}
+              />
+              <Text style={styles.legendText}>In</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View
+                style={[styles.legendDot, { backgroundColor: colors.expense }]}
+              />
+              <Text style={styles.legendText}>Out</Text>
+            </View>
           </View>
         </View>
-      </View>
+      ) : null}
 
-      <View style={styles.chartCanvas}>
+      <View style={[styles.chartCanvas, hasData ? styles.chartCanvasWithBars : null]}>
         {trends.map((point) => {
           const isSelected =
             selectedMonth === point.month && selectedYear === point.year;
@@ -150,22 +141,24 @@ export default function MonthlyTrendChart({
                 pressed && onSelectMonth ? styles.monthColumnPressed : null,
               ]}
             >
-              <View style={styles.barsContainer}>
-                <View
-                  style={[
-                    styles.bar,
-                    styles.incomeBar,
-                    { height: incomeHeight, opacity: isSelected ? 1 : 0.45 },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.bar,
-                    styles.expenseBar,
-                    { height: expenseHeight, opacity: isSelected ? 1 : 0.45 },
-                  ]}
-                />
-              </View>
+              {hasData ? (
+                <View style={styles.barsContainer}>
+                  <View
+                    style={[
+                      styles.bar,
+                      styles.incomeBar,
+                      { height: incomeHeight, opacity: isSelected ? 1 : 0.45 },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.bar,
+                      styles.expenseBar,
+                      { height: expenseHeight, opacity: isSelected ? 1 : 0.45 },
+                    ]}
+                  />
+                </View>
+              ) : null}
               <Text
                 style={[
                   styles.monthLabel,
@@ -220,11 +213,13 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'flex-end',
       justifyContent: 'space-between',
-      height: BAR_MAX_HEIGHT + 40,
       borderBottomWidth: 1,
       borderBottomColor: colors.borderSubtle,
       paddingTop: spacing.xs,
       gap: 4,
+    },
+    chartCanvasWithBars: {
+      height: BAR_MAX_HEIGHT + 40,
     },
     monthColumn: {
       flex: 1,

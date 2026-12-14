@@ -1,4 +1,5 @@
 import type { Category, MinorUnits, Transaction, TransactionType } from '../storage';
+import { formatMinorUnits } from './money';
 
 export interface MonthScope {
   year: number;
@@ -86,6 +87,23 @@ export function shiftMonth(scope: MonthScope, offsetMonths: number): MonthScope 
   return getMonthScope(shiftedDate);
 }
 
+export function isCurrentMonth(scope: MonthScope, now: Date = new Date()): boolean {
+  return scope.year === now.getFullYear() && scope.month === now.getMonth() + 1;
+}
+
+export function hasTrendData(trends: MonthlyTrendDataPoint[]): boolean {
+  return trends.some((point) => point.incomeMinor > 0 || point.expenseMinor > 0);
+}
+
+export function hasCategoryData(breakdown: CategorySpendingBreakdown[]): boolean {
+  return breakdown.some((item) => item.amountMinor > 0);
+}
+
+export function formatNetCashFlow(netMinor: MinorUnits): string {
+  const sign = netMinor > 0 ? '+' : netMinor < 0 ? '−' : '';
+  return `${sign}${formatMinorUnits(Math.abs(netMinor))}`;
+}
+
 export function indexTransactionsByMonth(transactions: Transaction[]): MonthIndex {
   const index: MonthIndex = new Map();
   for (const tx of transactions) {
@@ -118,10 +136,8 @@ export function calculateMonthAnalytics(
   const totalExpenseMinor = bucket.expenseMinor;
 
   const netBalanceMinor = totalIncomeMinor - totalExpenseMinor;
-  const isCurrentMonth =
-    scope.year === now.getFullYear() && scope.month === now.getMonth() + 1;
   const daysInMonth = parseInt(scope.dateTo.split('-')[2], 10);
-  const divisorDays = isCurrentMonth ? Math.max(1, now.getDate()) : daysInMonth;
+  const divisorDays = isCurrentMonth(scope, now) ? Math.max(1, now.getDate()) : daysInMonth;
   const dailyAverageExpenseMinor =
     totalExpenseMinor > 0 ? Math.round(totalExpenseMinor / divisorDays) : 0;
 
