@@ -278,18 +278,11 @@ export default function BudgetsScreen() {
           title="Budgets"
           subtitle={currentMonthLabel(now)}
           right={
-            <>
-              <TopBarIconButton
-                icon="add"
-                label="Add monthly limit"
-                onPress={() => openCreate(firstUnsetCategoryId)}
-              />
-              <TopBarIconButton
-                icon="person"
-                label="Open settings"
-                onPress={() => navigation.navigate('Settings')}
-              />
-            </>
+            <TopBarIconButton
+              icon="person"
+              label="Open settings"
+              onPress={() => navigation.navigate('Settings')}
+            />
           }
         />
 
@@ -312,42 +305,40 @@ export default function BudgetsScreen() {
 
             {/* Overall Monthly Budget Hero */}
             <SurfaceCard style={styles.heroCard}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.overline}>MONTHLY LIMIT</Text>
-                {overallProgress && overallBudget ? (
-                  <View style={styles.heroActions}>
-                    <PillBadge
-                      tone={
-                        overallProgress.remainingMinor < 0
-                          ? 'expense'
-                          : overallThreshold?.status === 'warning'
-                            ? 'warning'
-                            : 'income'
-                      }
-                    >
-                      {overallProgress.remainingMinor < 0
-                        ? 'Over budget'
-                        : overallThreshold?.status === 'warning'
-                          ? 'Near limit'
-                          : 'On track'}
-                    </PillBadge>
-                    <Pressable
-                      onPress={() => openEdit(overallBudget)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit overall limit"
-                      style={({ pressed }) => [
-                        styles.editPillBtn,
-                        pressed ? styles.pressed : null,
-                      ]}
-                    >
-                      <Text style={styles.editPillText}>Edit</Text>
-                    </Pressable>
-                  </View>
-                ) : null}
-              </View>
-
               {overallProgress && overallBudget && overallThreshold ? (
                 <>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.overline}>MONTHLY LIMIT</Text>
+                    <View style={styles.heroActions}>
+                      <PillBadge
+                        tone={
+                          overallProgress.remainingMinor < 0
+                            ? 'expense'
+                            : overallThreshold.status === 'warning'
+                              ? 'warning'
+                              : 'income'
+                        }
+                      >
+                        {overallProgress.remainingMinor < 0
+                          ? 'Over budget'
+                          : overallThreshold.status === 'warning'
+                            ? 'Near limit'
+                            : 'On track'}
+                      </PillBadge>
+                      <Pressable
+                        onPress={() => openEdit(overallBudget)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit overall limit"
+                        style={({ pressed }) => [
+                          styles.editPillBtn,
+                          pressed ? styles.pressed : null,
+                        ]}
+                      >
+                        <Text style={styles.editPillText}>Edit</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
                   <View style={styles.heroMetricRow}>
                     <AmountText
                       style={styles.heroMetricAmount}
@@ -393,24 +384,17 @@ export default function BudgetsScreen() {
                   </View>
                 </>
               ) : (
-                <View style={styles.emptyOverall}>
-                  <Text style={styles.emptyOverallText}>
-                    Set an overall monthly cap to track daily safe spend.
-                  </Text>
-                  <Pressable
-                    onPress={() => openCreate(null)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Set overall limit"
-                    style={({ pressed }) => [
-                      styles.primaryCta,
-                      pressed ? styles.primaryCtaPressed : null,
-                    ]}
-                  >
-                    <Text style={styles.primaryCtaText}>
-                      Set monthly limit
-                    </Text>
-                  </Pressable>
-                </View>
+                <Pressable
+                  onPress={() => openCreate(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Set overall limit"
+                  style={({ pressed }) => [
+                    styles.primaryCta,
+                    pressed ? styles.primaryCtaPressed : null,
+                  ]}
+                >
+                  <Text style={styles.primaryCtaText}>Set monthly limit</Text>
+                </Pressable>
               )}
             </SurfaceCard>
 
@@ -439,21 +423,6 @@ export default function BudgetsScreen() {
                         ? 'Add an expense category first to set category limits.'
                         : 'No category limits set yet.'}
                     </Text>
-                    {firstUnsetCategoryId !== null ? (
-                      <Pressable
-                        onPress={() => openCreate(firstUnsetCategoryId)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add a category limit"
-                        style={({ pressed }) => [
-                          styles.secondaryBtn,
-                          pressed ? styles.pressed : null,
-                        ]}
-                      >
-                        <Text style={styles.secondaryBtnText}>
-                          Add category limit
-                        </Text>
-                      </Pressable>
-                    ) : null}
                   </View>
                 ) : (
                   activeCategoryEntries.map(
@@ -725,16 +694,6 @@ const createStyles = (colors: ThemeColors) =>
     safeStripDays: {
       flexShrink: 0,
     },
-    emptyOverall: {
-      marginTop: spacing.sm,
-      gap: spacing.md,
-      alignItems: 'center',
-    },
-    emptyOverallText: {
-      ...typography.body,
-      color: colors.textSecondary,
-      textAlign: 'center',
-    },
     primaryCta: {
       ...touchTargetStyle,
       borderRadius: radius.md,
@@ -754,20 +713,6 @@ const createStyles = (colors: ThemeColors) =>
       padding: spacing.lg,
       alignItems: 'center',
       gap: spacing.md,
-    },
-    secondaryBtn: {
-      ...touchTargetStyle,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surfaceElevated,
-      paddingHorizontal: spacing.md,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    secondaryBtnText: {
-      ...typography.caption,
-      fontSize: 13,
-      fontFamily: 'Inter-600',
-      color: colors.textPrimary,
     },
     categoryRow: {
       ...touchTargetStyle,
