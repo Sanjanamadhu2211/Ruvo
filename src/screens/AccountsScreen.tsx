@@ -269,7 +269,13 @@ function AccountFormSheet({
               '200000',
               'decimal-pad'
             )}
-            {renderField('Due date (YYYY-MM-DD)', 'dueDate', 'YYYY-MM-DD')}
+            <DateField
+              label="Due date (optional)"
+              accessibilityLabel="Due date"
+              value={form.dueDate}
+              onChange={(value) => set('dueDate', value)}
+              disabled={busy}
+            />
             <View style={styles.switchRow}>
               <Text style={styles.switchLabel}>Auto-debit enabled</Text>
               <Switch

@@ -33,6 +33,7 @@ import {
   typography,
 } from '../theme/theme';
 import CategoryPicker from './CategoryPicker';
+import { DateField } from './DateField';
 
 type FieldErrors = Partial<Record<ValidationField | 'form', string>>;
 
@@ -136,6 +137,16 @@ export default function TransactionForm({
   const handleAmountChange = (text: string) => {
     setAmount(text);
     setErrors((prev) => refreshAmountError(prev, text));
+  };
+
+  const handleDateChange = (next: string) => {
+    setDate(next);
+    setErrors((prev) => {
+      if (!prev.date) return prev;
+      const nextErrors = { ...prev };
+      delete nextErrors.date;
+      return nextErrors;
+    });
   };
 
   const handleTypeChange = (next: TransactionType) => {
@@ -380,7 +391,7 @@ export default function TransactionForm({
         <Text style={[styles.overline, styles.spacedLabel]}>DATE</Text>
         <View style={styles.dateRow}>
           <Pressable
-            onPress={() => setDate(today)}
+            onPress={() => handleDateChange(today)}
             disabled={submitting}
             accessibilityRole="button"
             accessibilityLabel="Set date to today"
@@ -399,7 +410,7 @@ export default function TransactionForm({
             </Text>
           </Pressable>
           <Pressable
-            onPress={() => setDate(yesterday)}
+            onPress={() => handleDateChange(yesterday)}
             disabled={submitting}
             accessibilityRole="button"
             accessibilityLabel="Set date to yesterday"
@@ -417,28 +428,16 @@ export default function TransactionForm({
               Yesterday
             </Text>
           </Pressable>
-          <TextInput
-            value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.textSecondary}
-            maxLength={10}
-            autoCapitalize="none"
-            editable={!submitting}
+        </View>
+        <View style={styles.dateField}>
+          <DateField
             accessibilityLabel="Date in YYYY-MM-DD format"
-            accessibilityHint="Enter a calendar date, for example 2026-11-21"
-            style={[styles.dateInput, errors.date ? styles.inputError : null]}
+            value={date}
+            onChange={handleDateChange}
+            disabled={submitting}
+            error={errors.date}
           />
         </View>
-        {errors.date ? (
-          <Text
-            style={styles.errorText}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-          >
-            {errors.date}
-          </Text>
-        ) : null}
 
         <Text style={[styles.overline, styles.spacedLabel]}>
           NOTE (OPTIONAL)
@@ -642,18 +641,8 @@ const createStyles = (colors: ThemeColors) =>
     datePresetTextActive: {
       color: colors.onPrimary,
     },
-    dateInput: {
-      flex: 1,
-      minWidth: 140,
-      minHeight: 48,
-      borderWidth: 1,
-      borderColor: colors.borderControl,
-      borderRadius: radius.md,
-      backgroundColor: colors.background,
-      paddingHorizontal: spacing.sm + 2,
-      ...typography.body,
-      fontSize: 14,
-      color: colors.textPrimary,
+    dateField: {
+      marginTop: spacing.sm,
     },
     input: {
       marginTop: spacing.sm,
